@@ -1,6 +1,7 @@
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const gm=q=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q);
 const link=(u,t)=>/^https?:\/\//.test(u)?`<a class="btn" target="_blank" rel="noopener" href="${esc(u)}">${t}</a> `:'';
+const pics=o=>(o.img||[]).filter(s=>/^data:image\/jpeg;base64,/.test(s)).map(s=>`<img src="${s}" style="width:31%;margin:1%">`).join('');
 const card=(h,b)=>`<div class="card"><h3>${h}</h3>${b}</div>`,img=n=>`<img loading="lazy" src="p${n}.jpg" alt="">`;
 const D=['12/24','12/25','12/26','12/27','12/28'];
 const F={it:{day:'日期',time:'時間',name:'景點／事項',way:'交通方式',stay:'預計停留',home:'住宿',note:'備註',url:'連結'},
@@ -8,7 +9,7 @@ ex:{date:'日期',name:'項目',cat:'分類（可自行輸入）',amt:'金額',c
 bag:{name:'物品',who:'負責人',note:'備註'},buy:{cat:'分類',name:'品項',note:'備註'},
 food:{name:'名稱',hours:'營業時間',addr:'地址',q:'地圖搜尋字詞',url:'連結',pos:'座標（緯度,經度）',note:'備註'}};
 F.shop=F.spot=F.food;
-const OPT={who_bag:['共用','爸爸','媽媽','姐姐','佩筠','小狗先生'],day:D,cur:['JPY','TWD'],cat_ex:['餐飲','住宿','門票','伴手禮','交通'],cat_buy:['吃','用','喝'],who:['爸爸','媽媽','姐姐','佩筠','小狗先生']};
+const OPT={who_bag:['共用','爸爸','媽媽','姐姐','佩筠','小狗先生'],day:D,cur:['JPY','TWD'],cat_ex:['餐飲','住宿','門票','伴手禮','交通'],cat_buy:['吃','用','喝','其他'],who:['爸爸','媽媽','姐姐','佩筠','小狗先生']};
 const seed=[];const add=(t,a)=>a.forEach((o,i)=>seed.push({id:t+'-s'+i,t,ts:0,...o}));
 const home='Airbnb 金庵';
 add('it',`0|1:00–4:00|彰化 → 桃園機場第一航廈（爸爸、媽媽、姐姐）|接送車|
@@ -54,35 +55,38 @@ const list=t=>Object.values(items).filter(o=>o.t==t&&!o.del);
 const keep=()=>{try{localStorage.items=JSON.stringify(items)}catch{alert('此裝置無法儲存資料')}};
 function put(o){o.ts=Date.now();items[o.id]=o;keep();render();sync()}
 async function sync(){const url=localStorage.api;if(!url){$('#st').textContent='僅存本機';return}
- if(busy){again=1;return}busy=1;
- try{const r=await(await fetch(url,{method:'POST',body:JSON.stringify({key:localStorage.pass||'',items:Object.values(items).filter(o=>o.ts)})})).json();
+ if(busy){again=1;return}busy=1;const last=+localStorage.last||0,t0=Date.now();
+ try{const r=await(await fetch(url,{method:'POST',body:JSON.stringify({key:localStorage.pass||'',since:last,items:Object.values(items).filter(o=>o.ts>last)})})).json();
   if(!r.items)throw 0;let ch;r.items.forEach(o=>{if(!items[o.id]||o.ts>items[o.id].ts){items[o.id]=o;ch=1}});
-  keep();$('#st').textContent='✅ 已同步';if(ch&&!$('dialog').open)render()}
+  keep();localStorage.last=t0-600000;$('#st').textContent='✅ 已同步';if(ch&&!$('dialog').open)render()}
  catch{$('#st').textContent='⚠️ 未同步'}busy=0;if(again){again=0;sync()}}
 function edit(t,id){const o=items[id]||{id:t+Date.now()+Math.random().toString(36).slice(2,6),t,day,date:new Date().toLocaleDateString('sv'),cur:'JPY',...(t=='bag'&&{who:person})},d=$('dialog');
  d.innerHTML='<form method="dialog">'+Object.entries(F[t]).map(([k,l])=>{const op=OPT[k+'_'+t]||OPT[k],v=esc(o[k]);if(k=='who'&&t=='bag'&&!o.who)o.who='共用';
   if(k=='day'||k=='cur'||(k=='cat'&&t=='buy')||(k=='who'&&t=='bag'))return`${l}<select name="${k}">${op.map(x=>`<option ${x==o[k]?'selected':''}>${x}</option>`).join('')}</select>`;
-  return`${l}<input name="${k}" value="${v}" ${k=='amt'?'type="number" step="any" required':k=='date'?'type="date"':k=='name'?'required':''} ${op?`list="l${k}"`:''}>${op?`<datalist id="l${k}">${op.map(x=>`<option>${x}`).join('')}</datalist>`:''}`}).join('')+'<button>儲存</button> <button value="x" formnovalidate>取消</button></form>';
- d.querySelector('form').onsubmit=e=>{if(e.submitter.value!='x')put({...o,...Object.fromEntries(new FormData(e.target))})};d.showModal()}
+  return`${l}<input name="${k}" value="${v}" ${k=='amt'?'type="number" step="any" required':k=='date'?'type="date"':k=='name'?'required':''} ${op?`list="l${k}"`:''}>${op?`<datalist id="l${k}">${op.map(x=>`<option>${x}`).join('')}</datalist>`:''}`}).join('')+''+(t=='it'||t=='buy'?'<div id="ph"></div><input type="file" id="pf" accept="image/*" multiple>':'')+'<button>儲存</button> <button value="x" formnovalidate>取消</button></form>';
+ let imgs=[...(o.img||[])];const ph=()=>{const h=d.querySelector('#ph');if(h)h.innerHTML=imgs.map((s,i)=>`<img src="${s}" style="width:30%" onclick="this.dispatchEvent(new CustomEvent('rm',{bubbles:true,detail:${i}}))">`).join('')+(imgs.length?'<br><small>點照片可移除（最多 3 張）</small>':'')};
+ ph();d.onrm=0;d.addEventListener('rm',e=>{imgs.splice(e.detail,1);ph()});
+ const pf=d.querySelector('#pf');if(pf)pf.onchange=async()=>{for(const f of pf.files){if(imgs.length>=3)break;try{const b=await createImageBitmap(f),k=Math.min(1,600/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;c.getContext('2d').drawImage(b,0,0,c.width,c.height);imgs.push(c.toDataURL('image/jpeg',.6))}catch{alert('無法讀取這張照片')}}pf.value='';ph()};
+ d.querySelector('form').onsubmit=e=>{if(e.submitter.value!='x')put({...o,...Object.fromEntries(new FormData(e.target)),...(imgs.length||o.img?{img:imgs}:{})})};d.showModal()}
 const del=id=>confirm('確定刪除？')&&put({...items[id],del:1});
 const tog=id=>put({...items[id],done:!items[id].done});
 const btns=o=>`<button onclick="edit('${o.t}','${o.id}')">✏️</button> <button onclick="del('${o.id}')">🗑️</button>`;
 const addB=t=>`<button onclick="edit('${t}')">＋ 新增</button>`;
 const check=o=>`<input type="checkbox" style="width:auto" ${o.done?'checked':''} onchange="tog('${o.id}')"> `;
-const row=o=>`<div class="card ${o.done?'done':''}"><h3>${o.t=='food'?'':check(o)}${o.cat?'['+esc(o.cat)+'] ':''}${esc(o.name)}</h3>${o.hours?'🕒 '+esc(o.hours)+'<br>':''}${[o.addr,o.who,o.note].filter(Boolean).map(esc).join('<br>')}<br>${F[o.t]==F.food?link(o.url||gm(o.q||o.name+' '+(o.addr||'')),'📍 地圖'):''}${btns(o)}</div>`;
+const row=o=>`<div class="card ${o.done?'done':''}"><h3>${o.t=='food'?'':check(o)}${o.cat?'['+esc(o.cat)+'] ':''}${esc(o.name)}</h3>${o.hours?'🕒 '+esc(o.hours)+'<br>':''}${[o.addr,o.who,o.note].filter(Boolean).map(esc).join('<br>')}<br>${pics(o)}${F[o.t]==F.food?link(o.url||gm(o.q||o.name+' '+(o.addr||'')),'📍 地圖'):''}${btns(o)}</div>`;
 const simple=t=>addB(t)+list(t).map(row).join('');
 const places=t=>`<div id="map"></div><p><button onclick="locate()">📡 我的位置</button> ${addB(t)}<br><small>標記由 OpenStreetMap 依名稱定位，可能有偏差或找不到；可在編輯欄填座標修正。營業時間來源：Google 地圖（2026/12/21 查詢），年末年始請再確認。</small></p>`+list(t).map(row).join('');
 const pages=[['✈️ 航班住宿',()=>card('去程 12/24（四）','臺灣虎航 IT210　TPE → KIX<br>7:00 起飛，10:25 抵達<br>報到：第 1 航廈')+
 card('回程 12/27（日）','Jetstar 捷星 GK57　KIX → TPE<br>23:10 起飛，12/28 1:30 抵達<br>關西第 1 航廈 → 桃園第 1 航廈')+
 card('🏠 金庵 KINAN（Airbnb）',img(2)+'<br>大阪市西成区天下茶屋2丁目12-18<br>正面右邊數來第 4 棟，門口鑰匙盒密碼由房東提供<br>'+link('https://www.airbnb.com.tw/rooms/1741050479620896686','Airbnb 頁面')+link(gm('大阪市西成区天下茶屋2丁目12-18'),'📍 地圖'))+
 card('🧸 格局','1F：日式房間（臥室1，折疊雙人沙發床墊）、客廳、浴室、洗手間、廁所<br>2F：臥室2（2 張雙人床）、廁所<br>3F：臥室3（2 張雙人床）、臥室2（1 張雙人床）、淋浴間、廁所、洗手間、陽台')],
-['📅 行程',()=>`<div class="days">${D.map(d=>`<button class="${d==day?'on':''}" onclick="day='${d}';render()">${d}</button>`).join('')}</div>${addB('it')}`+list('it').filter(o=>o.day==day).sort((a,b)=>parseInt(a.time?.replace(':',''))-parseInt(b.time?.replace(':',''))).map(o=>card(`${esc(o.time)}　${esc(o.name)}`,`🚇 ${esc(o.way||'—')}　⏳ ${esc(o.stay||'—')}<br>🏠 ${esc(o.home||'—')}<br>${o.note?esc(o.note)+'<br>':''}${link(o.url,'🗺️ 路線')}${btns(o)}`)).join('')],
+['📅 行程',()=>`<div class="days">${D.map(d=>`<button class="${d==day?'on':''}" onclick="day='${d}';render()">${d}</button>`).join('')}</div>${addB('it')}`+list('it').filter(o=>o.day==day).sort((a,b)=>parseInt(a.time?.replace(':',''))-parseInt(b.time?.replace(':',''))).map(o=>card(`${esc(o.time)}　${esc(o.name)}`,`🚇 ${esc(o.way||'—')}　⏳ ${esc(o.stay||'—')}<br>🏠 ${esc(o.home||'—')}<br>${o.note?esc(o.note)+'<br>':''}${pics(o)}${link(o.url,'🗺️ 路線')}${btns(o)}`)).join('')],
 ['🚇 交通',()=>card('關西機場 → Airbnb（電車備案）','南海機場線（往難波）→ 天下茶屋站下車 → 東出口（7-Eleven 前）步行約 5–7 分鐘'+img(1))+card('天下茶屋站 → 金庵 步行圖解',img(3))+card('接送車集合點（關西機場 T1 入境大廳）','北出口（T1N）：1F C 號門外<br>南出口（T1S）：1F D 號門外<br>上車前向司機確認預約人姓名與目的地<br>'+img(5))],
 ['💰 記帳',()=>{const a=list('ex'),sum=f=>['JPY','TWD'].map(c=>c+' '+a.filter(o=>o.cur==c&&f(o)).reduce((s,o)=>s+Number(o.amt),0).toLocaleString()).join('｜');
  return card('總計',sum(()=>1)+[...new Set(a.map(o=>o.who||'未填'))].map(w=>`<br>${esc(w)} 付：${sum(o=>(o.who||'未填')==w)}`).join(''))+addB('ex')+a.sort((x,y)=>(y.date||'').localeCompare(x.date||'')).map(o=>card(`${esc(o.name)}　${esc(o.cur)} ${esc(o.amt)}`,`${esc(o.date)}・${esc(o.cat)}・${esc(o.who)}<br>${btns(o)}`)).join('')}],
 ['🧳 行李',()=>{const a=list('bag'),of=o=>o.who||'共用';
  return`<div class="days">${['共用',...OPT.who,...new Set(a.map(of).filter(w=>w!='共用'&&!OPT.who.includes(w)))].map(w=>{const m=a.filter(o=>of(o)==w);return`<button class="${w==person?'on':''}" data-w="${esc(w)}" onclick="person=this.dataset.w;render()">${esc(w)}${m.length?` ${m.filter(o=>o.done).length}/${m.length}`:''}</button>`}).join('')}</div>`+addB('bag')+a.filter(o=>of(o)==person).map(row).join('')}],['🍜 餐廳',()=>places('food'),'food'],['🛍️ 店家',()=>places('shop'),'shop'],['⛩️ 景點',()=>places('spot'),'spot'],
-['🎁 購買清單',()=>addB('buy')+['吃','用','喝'].map(c=>`<h3>${c}</h3>`+(list('buy').filter(o=>o.cat==c).map(row).join('')||'尚無品項')).join('')],
+['🎁 購買清單',()=>addB('buy')+['吃','用','喝','其他'].map(c=>`<h3>${c}</h3>`+(list('buy').filter(o=>c=='其他'?!['吃','用','喝'].includes(o.cat):o.cat==c).map(row).join('')||'尚無品項')).join('')],
 ['👫 共編',()=>card('同步設定',`<input id="u" placeholder="Apps Script 網址" value="${esc(localStorage.api)}"><input id="k" placeholder="旅伴通關碼" value="${esc(localStorage.pass)}"><button onclick="localStorage.api=$('#u').value.trim();localStorage.pass=$('#k').value;sync()">儲存並同步</button>`)]];
 function render(){map?.remove();map=null;$('nav').innerHTML=pages.map((p,i)=>`<button class="${i==tab?'on':''}" onclick="tab=${i};render();scrollTo(0,0)">${p[0]}</button>`).join('');
  $('main').innerHTML=pages[tab][1]();if(pages[tab][2])draw(pages[tab][2])}
