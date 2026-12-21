@@ -9,11 +9,11 @@ ex:{date:'日期',name:'項目',cat:'分類（可自行輸入）',amt:'金額',c
 bag:{name:'物品',who:'負責人',note:'備註'},buy:{cat:'分類',name:'品項',note:'備註'},
 food:{name:'名稱',hours:'營業時間',addr:'地址',q:'地圖搜尋字詞',url:'連結',pos:'座標（緯度,經度）',note:'備註'}};
 F.shop=F.spot=F.food;
-const OPT={who_bag:['共用','爸爸','媽媽','姐姐','佩筠','小狗先生'],day:D,cur:['JPY','TWD'],cat_ex:['餐飲','住宿','門票','伴手禮','交通'],cat_buy:['吃','用','喝','其他'],who:['爸爸','媽媽','姐姐','佩筠','小狗先生']};
+const OPT={who_bag:['共用','爸爸','媽媽','姐姐','漂亮寶貝','小狗先生'],day:D,cur:['JPY','TWD'],cat_ex:['餐飲','住宿','門票','伴手禮','交通'],cat_buy:['吃','用','喝','其他'],who:['爸爸','媽媽','姐姐','漂亮寶貝','小狗先生']};
 const seed=[];const add=(t,a)=>a.forEach((o,i)=>seed.push({id:t+'-s'+i,t,ts:0,...o}));
 const home='Airbnb 金庵';
 add('it',`0|1:00–4:00|彰化 → 桃園機場第一航廈（爸爸、媽媽、姐姐）|接送車|
-0|2:00–4:00|竹北 → 桃園機場第一航廈（佩筠、小狗先生）|接送車|
+0|2:00–4:00|竹北 → 桃園機場第一航廈（漂亮寶貝、小狗先生）|接送車|
 0|4:00|行李托運、安檢||
 0|7:00|起飛 虎航 IT210|飛機|
 0|10:25|抵達關西機場，領行李、入境（至 12:00）||約 1.5 小時
@@ -49,7 +49,8 @@ pl('大阪城（天守閣）','大阪城天守閣','9:00–18:00','中央区大�
 pl('勝尾寺','勝尾寺','8:00–17:00（週六至 18:00）','箕面市粟生間谷2914-1','12/26 行程')]);
 add('bag',[{name:'護照'},{name:'手機安裝 USJ APP'},{name:'水壺或有蓋寶特瓶'}]);
 const get=(k,d)=>{try{return JSON.parse(localStorage[k])}catch{return d}};
-let items=get('items',{});seed.forEach(s=>items[s.id]||=s);
+const OLD='\u4f69\u7b60',mig=o=>{const t=JSON.stringify(o);return t.includes(OLD)?JSON.parse(t.split(OLD).join('漂亮寶貝')):o};
+let items=get('items',{});Object.keys(items).forEach(k=>items[k]=mig(items[k]));seed.forEach(s=>items[s.id]||=s);
 let tab=0,day=D[0],person='共用',map,busy,again;
 const list=t=>Object.values(items).filter(o=>o.t==t&&!o.del);
 const keep=()=>{try{localStorage.items=JSON.stringify(items)}catch{alert('此裝置無法儲存資料')}};
@@ -57,7 +58,7 @@ function put(o){o.ts=Date.now();items[o.id]=o;keep();render();sync()}
 async function sync(){const url=localStorage.api;if(!url){$('#st').textContent='僅存本機';return}
  if(busy){again=1;return}busy=1;const last=+localStorage.last||0,t0=Date.now();
  try{const r=await(await fetch(url,{method:'POST',body:JSON.stringify({key:localStorage.pass||'',since:last,items:Object.values(items).filter(o=>o.ts>last)})})).json();
-  if(!r.items)throw 0;let ch;r.items.forEach(o=>{if(!items[o.id]||o.ts>items[o.id].ts){items[o.id]=o;ch=1}});
+  if(!r.items)throw 0;let ch;r.items.map(mig).forEach(o=>{if(!items[o.id]||o.ts>items[o.id].ts){items[o.id]=o;ch=1}});
   keep();localStorage.last=t0-600000;$('#st').textContent='✅ 已同步';if(ch&&!$('dialog').open)render()}
  catch{$('#st').textContent='⚠️ 未同步'}busy=0;if(again){again=0;sync()}}
 function edit(t,id){const o=items[id]||{id:t+Date.now()+Math.random().toString(36).slice(2,6),t,day,date:new Date().toLocaleDateString('sv'),cur:'JPY',...(t=='bag'&&{who:person}),...(t=='buy'&&{cat:bcat})},d=$('dialog');
@@ -92,14 +93,14 @@ const PPL=OPT.who,m=n=>'NT$ '+Math.round(n).toLocaleString();
 const sh5=a=>Object.fromEntries(a.map((v,i)=>[PPL[i],v]));
 add('ex',[
 {name:'去程機票（日幣換算台幣）',cat:'飛機',paid:{'姐姐':50861},share:sh5([9336,10327,10327,10568,10303])},
-{name:'回程機票（虎航 IT210）',cat:'飛機',paid:{'佩筠':45295},share:sh5([8549,9399,9399,9399,8549])},
-{name:'機場接送（Klook）',cat:'交通',paid:{'佩筠':9051},share:sh5([1973,1972,1972,1567,1567])},
-{name:'環球影城門票（5 張）',cat:'娛樂',paid:{'小狗先生':9913,'佩筠':2484},share:sh5([2479,2479,2480,2480,2479])},
-{name:'環球影城快速通關（5 張）',cat:'娛樂',paid:{'佩筠':20872},share:sh5([3924,4341,3924,4342,4341])},
-{name:'雲霄飛車加購快通',cat:'娛樂',paid:{'佩筠':3298},share:{'小狗先生':3298}},
-{name:'住宿（5 人均分）',cat:'住宿',paid:{'佩筠':14480},share:sh5([2896,2896,2896,2896,2896])}
+{name:'回程機票（虎航 IT210）',cat:'飛機',paid:{'漂亮寶貝':45295},share:sh5([8549,9399,9399,9399,8549])},
+{name:'機場接送（Klook）',cat:'交通',paid:{'漂亮寶貝':9051},share:sh5([1973,1972,1972,1567,1567])},
+{name:'環球影城門票（5 張）',cat:'娛樂',paid:{'小狗先生':9913,'漂亮寶貝':2484},share:sh5([2479,2479,2480,2480,2479])},
+{name:'環球影城快速通關（5 張）',cat:'娛樂',paid:{'漂亮寶貝':20872},share:sh5([3924,4341,3924,4342,4341])},
+{name:'雲霄飛車加購快通',cat:'娛樂',paid:{'漂亮寶貝':3298},share:{'小狗先生':3298}},
+{name:'住宿（5 人均分）',cat:'住宿',paid:{'漂亮寶貝':14480},share:sh5([2896,2896,2896,2896,2896])}
 ].map(o=>({...o,custom:1,cur:'TWD',date:'',amt:Object.values(o.share).reduce((a,b)=>a+b,0),twd:Object.values(o.share).reduce((a,b)=>a+b,0)})));
-add('pay',[['爸爸','姐姐',19863],['爸爸','佩筠',9294],['媽媽','佩筠',31414],['小狗先生','佩筠',23520]].map(([from,to,amt])=>({from,to,amt,date:'',note:'原拆帳表，已結清'})));
+add('pay',[['爸爸','姐姐',19863],['爸爸','漂亮寶貝',9294],['媽媽','漂亮寶貝',31414],['小狗先生','漂亮寶貝',23520]].map(([from,to,amt])=>({from,to,amt,date:'',note:'原拆帳表，已結清'})));
 seed.forEach(s=>items[s.id]||=s);keep();
 const CATS=['食物','娛樂','購物','飛機','交通','住宿','其他'],COL=['#e58f9b','#f2b866','#a9d18e','#7fb7d9','#a58fd6','#7fcdc0','#c9b8ad'],CMAP={餐飲:'食物',機票:'飛機',門票:'娛樂',伴手禮:'購物'};
 const catOf=o=>{const c=CMAP[o.cat]||o.cat;return CATS.includes(c)?c:'其他'};
