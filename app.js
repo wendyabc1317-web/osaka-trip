@@ -8,7 +8,7 @@ ex:{date:'日期',name:'項目',cat:'分類（可自行輸入）',amt:'金額',c
 bag:{name:'物品',who:'負責人',note:'備註'},buy:{cat:'分類',name:'品項',note:'備註'},
 food:{name:'名稱',hours:'營業時間',addr:'地址',q:'地圖搜尋字詞',url:'連結',pos:'座標（緯度,經度）',note:'備註'}};
 F.shop=F.spot=F.food;
-const OPT={day:D,cur:['JPY','TWD'],cat_ex:['餐飲','住宿','門票','伴手禮','交通'],cat_buy:['吃','用','喝'],who:['爸爸','媽媽','姐姐','佩筠','小狗先生']};
+const OPT={who_bag:['共用','爸爸','媽媽','姐姐','佩筠','小狗先生'],day:D,cur:['JPY','TWD'],cat_ex:['餐飲','住宿','門票','伴手禮','交通'],cat_buy:['吃','用','喝'],who:['爸爸','媽媽','姐姐','佩筠','小狗先生']};
 const seed=[];const add=(t,a)=>a.forEach((o,i)=>seed.push({id:t+'-s'+i,t,ts:0,...o}));
 const home='Airbnb 金庵';
 add('it',`0|1:00–4:00|彰化 → 桃園機場第一航廈（爸爸、媽媽、姐姐）|接送車|
@@ -49,7 +49,7 @@ pl('勝尾寺','勝尾寺','8:00–17:00（週六至 18:00）','箕面市粟生�
 add('bag',[{name:'護照'},{name:'手機安裝 USJ APP'},{name:'水壺或有蓋寶特瓶'}]);
 const get=(k,d)=>{try{return JSON.parse(localStorage[k])}catch{return d}};
 let items=get('items',{});seed.forEach(s=>items[s.id]||=s);
-let tab=0,day=D[0],map,busy,again;
+let tab=0,day=D[0],person='共用',map,busy,again;
 const list=t=>Object.values(items).filter(o=>o.t==t&&!o.del);
 const keep=()=>{try{localStorage.items=JSON.stringify(items)}catch{alert('此裝置無法儲存資料')}};
 function put(o){o.ts=Date.now();items[o.id]=o;keep();render();sync()}
@@ -59,9 +59,9 @@ async function sync(){const url=localStorage.api;if(!url){$('#st').textContent='
   if(!r.items)throw 0;let ch;r.items.forEach(o=>{if(!items[o.id]||o.ts>items[o.id].ts){items[o.id]=o;ch=1}});
   keep();$('#st').textContent='✅ 已同步';if(ch&&!$('dialog').open)render()}
  catch{$('#st').textContent='⚠️ 未同步'}busy=0;if(again){again=0;sync()}}
-function edit(t,id){const o=items[id]||{id:t+Date.now()+Math.random().toString(36).slice(2,6),t,day,date:new Date().toLocaleDateString('sv'),cur:'JPY'},d=$('dialog');
- d.innerHTML='<form method="dialog">'+Object.entries(F[t]).map(([k,l])=>{const op=OPT[k+'_'+t]||OPT[k],v=esc(o[k]);
-  if(k=='day'||k=='cur'||(k=='cat'&&t=='buy'))return`${l}<select name="${k}">${op.map(x=>`<option ${x==o[k]?'selected':''}>${x}</option>`).join('')}</select>`;
+function edit(t,id){const o=items[id]||{id:t+Date.now()+Math.random().toString(36).slice(2,6),t,day,date:new Date().toLocaleDateString('sv'),cur:'JPY',...(t=='bag'&&{who:person})},d=$('dialog');
+ d.innerHTML='<form method="dialog">'+Object.entries(F[t]).map(([k,l])=>{const op=OPT[k+'_'+t]||OPT[k],v=esc(o[k]);if(k=='who'&&t=='bag'&&!o.who)o.who='共用';
+  if(k=='day'||k=='cur'||(k=='cat'&&t=='buy')||(k=='who'&&t=='bag'))return`${l}<select name="${k}">${op.map(x=>`<option ${x==o[k]?'selected':''}>${x}</option>`).join('')}</select>`;
   return`${l}<input name="${k}" value="${v}" ${k=='amt'?'type="number" step="any" required':k=='date'?'type="date"':k=='name'?'required':''} ${op?`list="l${k}"`:''}>${op?`<datalist id="l${k}">${op.map(x=>`<option>${x}`).join('')}</datalist>`:''}`}).join('')+'<button>儲存</button> <button value="x" formnovalidate>取消</button></form>';
  d.querySelector('form').onsubmit=e=>{if(e.submitter.value!='x')put({...o,...Object.fromEntries(new FormData(e.target))})};d.showModal()}
 const del=id=>confirm('確定刪除？')&&put({...items[id],del:1});
@@ -80,7 +80,8 @@ card('🧸 格局','1F：日式房間（臥室1，折疊雙人沙發床墊）、
 ['🚇 交通',()=>card('關西機場 → Airbnb（電車備案）','南海機場線（往難波）→ 天下茶屋站下車 → 東出口（7-Eleven 前）步行約 5–7 分鐘'+img(1))+card('天下茶屋站 → 金庵 步行圖解',img(3))+card('接送車集合點（關西機場 T1 入境大廳）','北出口（T1N）：1F C 號門外<br>南出口（T1S）：1F D 號門外<br>上車前向司機確認預約人姓名與目的地<br>'+img(5))],
 ['💰 記帳',()=>{const a=list('ex'),sum=f=>['JPY','TWD'].map(c=>c+' '+a.filter(o=>o.cur==c&&f(o)).reduce((s,o)=>s+Number(o.amt),0).toLocaleString()).join('｜');
  return card('總計',sum(()=>1)+[...new Set(a.map(o=>o.who||'未填'))].map(w=>`<br>${esc(w)} 付：${sum(o=>(o.who||'未填')==w)}`).join(''))+addB('ex')+a.sort((x,y)=>(y.date||'').localeCompare(x.date||'')).map(o=>card(`${esc(o.name)}　${esc(o.cur)} ${esc(o.amt)}`,`${esc(o.date)}・${esc(o.cat)}・${esc(o.who)}<br>${btns(o)}`)).join('')}],
-['🧳 行李',()=>simple('bag')],['🍜 餐廳',()=>places('food'),'food'],['🛍️ 店家',()=>places('shop'),'shop'],['⛩️ 景點',()=>places('spot'),'spot'],
+['🧳 行李',()=>{const a=list('bag'),of=o=>o.who||'共用';
+ return`<div class="days">${['共用',...OPT.who,...new Set(a.map(of).filter(w=>w!='共用'&&!OPT.who.includes(w)))].map(w=>{const m=a.filter(o=>of(o)==w);return`<button class="${w==person?'on':''}" data-w="${esc(w)}" onclick="person=this.dataset.w;render()">${esc(w)}${m.length?` ${m.filter(o=>o.done).length}/${m.length}`:''}</button>`}).join('')}</div>`+addB('bag')+a.filter(o=>of(o)==person).map(row).join('')}],['🍜 餐廳',()=>places('food'),'food'],['🛍️ 店家',()=>places('shop'),'shop'],['⛩️ 景點',()=>places('spot'),'spot'],
 ['🎁 購買清單',()=>addB('buy')+['吃','用','喝'].map(c=>`<h3>${c}</h3>`+(list('buy').filter(o=>o.cat==c).map(row).join('')||'尚無品項')).join('')],
 ['👫 共編',()=>card('同步設定',`<input id="u" placeholder="Apps Script 網址" value="${esc(localStorage.api)}"><input id="k" placeholder="旅伴通關碼" value="${esc(localStorage.pass)}"><button onclick="localStorage.api=$('#u').value.trim();localStorage.pass=$('#k').value;sync()">儲存並同步</button>`)]];
 function render(){map?.remove();map=null;$('nav').innerHTML=pages.map((p,i)=>`<button class="${i==tab?'on':''}" onclick="tab=${i};render();scrollTo(0,0)">${p[0]}</button>`).join('');
