@@ -91,16 +91,21 @@ card('🧸 格局','1F：日式房間（臥室1，折疊雙人沙發床墊）、
 const PPL=OPT.who,m=n=>'NT$ '+Math.round(n).toLocaleString();
 const sh5=a=>Object.fromEntries(a.map((v,i)=>[PPL[i],v]));
 add('ex',[
-{name:'去程機票（日幣換算台幣）',cat:'機票',paid:{'姐姐':50861},share:sh5([9336,10327,10327,10568,10303])},
-{name:'回程機票（虎航 IT210）',cat:'機票',paid:{'佩筠':45295},share:sh5([8549,9399,9399,9399,8549])},
+{name:'去程機票（日幣換算台幣）',cat:'飛機',paid:{'姐姐':50861},share:sh5([9336,10327,10327,10568,10303])},
+{name:'回程機票（虎航 IT210）',cat:'飛機',paid:{'佩筠':45295},share:sh5([8549,9399,9399,9399,8549])},
 {name:'機場接送（Klook）',cat:'交通',paid:{'佩筠':9051},share:sh5([1973,1972,1972,1567,1567])},
-{name:'環球影城門票（5 張）',cat:'門票',paid:{'小狗先生':9913,'佩筠':2484},share:sh5([2479,2479,2480,2480,2479])},
-{name:'環球影城快速通關（5 張）',cat:'門票',paid:{'佩筠':20872},share:sh5([3924,4341,3924,4342,4341])},
-{name:'雲霄飛車加購快通',cat:'門票',paid:{'佩筠':3298},share:{'小狗先生':3298}},
+{name:'環球影城門票（5 張）',cat:'娛樂',paid:{'小狗先生':9913,'佩筠':2484},share:sh5([2479,2479,2480,2480,2479])},
+{name:'環球影城快速通關（5 張）',cat:'娛樂',paid:{'佩筠':20872},share:sh5([3924,4341,3924,4342,4341])},
+{name:'雲霄飛車加購快通',cat:'娛樂',paid:{'佩筠':3298},share:{'小狗先生':3298}},
 {name:'住宿（5 人均分）',cat:'住宿',paid:{'佩筠':14480},share:sh5([2896,2896,2896,2896,2896])}
 ].map(o=>({...o,custom:1,cur:'TWD',date:'',amt:Object.values(o.share).reduce((a,b)=>a+b,0),twd:Object.values(o.share).reduce((a,b)=>a+b,0)})));
 add('pay',[['爸爸','姐姐',19863],['爸爸','佩筠',9294],['媽媽','佩筠',31414],['小狗先生','佩筠',23520]].map(([from,to,amt])=>({from,to,amt,date:'',note:'原拆帳表，已結清'})));
 seed.forEach(s=>items[s.id]||=s);keep();
+const CATS=['食物','娛樂','購物','飛機','交通','住宿','其他'],COL=['#e58f9b','#f2b866','#a9d18e','#7fb7d9','#a58fd6','#7fcdc0','#c9b8ad'],CMAP={餐飲:'食物',機票:'飛機',門票:'娛樂',伴手禮:'購物'};
+const catOf=o=>{const c=CMAP[o.cat]||o.cat;return CATS.includes(c)?c:'其他'};
+function pie(vals){const tot=CATS.reduce((s,c)=>s+(vals[c]||0),0);if(!tot)return'<p>尚無資料</p>';let a=-Math.PI/2,sv='';
+ CATS.forEach((c,i)=>{const v=vals[c]||0;if(!v)return;const f=v/tot;if(f>.9999)sv+=`<circle cx="100" cy="100" r="90" fill="${COL[i]}"/>`;else{const b=a+f*2*Math.PI,P=t=>[100+90*Math.cos(t),100+90*Math.sin(t)],[x1,y1]=P(a),[x2,y2]=P(b);sv+=`<path d="M100 100L${x1} ${y1}A90 90 0 ${f>.5?1:0} 1 ${x2} ${y2}Z" fill="${COL[i]}" stroke="#fffafa" stroke-width="2"/>`;a=b}});
+ return`<svg viewBox="0 0 200 200" style="width:70%;max-width:240px;display:block;margin:auto" role="img" aria-label="類別佔比圓餅圖">${sv}</svg>`+CATS.map((c,i)=>vals[c]?`<div><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${COL[i]}"></span> ${c}　${m(vals[c])}（${(vals[c]/tot*100).toFixed(1)}%）</div>`:'').join('')}
 const eq=(t,a)=>{const b=Math.floor(t/a.length),r=t-b*a.length;return Object.fromEntries(a.map((p,i)=>[p,b+(i<r?1:0)]))};
 const twd=o=>+(o.twd??(o.cur=='TWD'?o.amt:0))||0;
 const paidOf=o=>o.paid||(PPL.includes(o.who)?{[o.who]:twd(o)}:{}),shareOf=o=>o.share||eq(twd(o),PPL);
@@ -119,7 +124,7 @@ const nid=t=>t+Date.now()+Math.random().toString(36).slice(2,6),today=()=>new Da
 const sel=(n,a,v)=>`<select name="${n}">${a.map(x=>`<option ${x==v?'selected':''}>${esc(x)}</option>`).join('')}</select>`;
 function editEx(id){const o=items[id]||{id:nid('ex'),t:'ex',date:today(),cur:'JPY',rate:localStorage.rate||'',cat:'',name:'',amt:''},d=$('dialog'),pk=Object.keys(paidOf(o));
  const picked=o.share?Object.keys(o.share):PPL;
- d.innerHTML=`<form method="dialog">日期<input name="date" type="date" value="${esc(o.date)}">項目<input name="name" required value="${esc(o.name)}">分類<input name="cat" list="lcat" value="${esc(o.cat)}"><datalist id="lcat">${['餐飲','住宿','門票','伴手禮','交通','機票'].map(x=>`<option>${x}`).join('')}</datalist>`+
+ d.innerHTML=`<form method="dialog">日期<input name="date" type="date" value="${esc(o.date)}">項目<input name="name" required value="${esc(o.name)}">分類${sel('cat',CATS,catOf(o))}`+
  (o.custom?`<p><small>這筆是原拆帳表的資料（付款人 ${mp(paidOf(o))}；分攤 ${mp(o.share)}），金額與分攤不可在此修改，如需調整請刪除後重新新增。</small></p>`:
  `金額<input name="amt" type="number" step="any" required value="${esc(o.amt)}">幣別${sel('cur',['JPY','TWD'],o.cur)}匯率（日幣才需填：1 日幣 ＝ 幾台幣）<input name="rate" type="number" step="any" value="${esc(o.rate)}">誰付款${sel('payer',PPL,pk[0])}<div>分攤對象（平均分攤）<br>${PPL.map(p=>`<label><input type="checkbox" name="sp" value="${p}" style="width:auto" ${picked.includes(p)?'checked':''}> ${p}</label> `).join('')}</div>`)+
  `<br><button>儲存</button> <button value="x" formnovalidate>取消</button></form>`;
@@ -139,15 +144,15 @@ function acctPage(){const P=calc(),ex=list('ex').sort((x,y)=>(y.date||'').locale
  const tabs=`<div class="days">${['總覽',...PPL].map(w=>`<button class="${w==acc?'on':''}" data-w="${w}" onclick="acc=this.dataset.w;render()">${w}</button>`).join('')}</div>`;
  const noJPY=ex.filter(o=>o.cur=='JPY'&&!o.twd).length?card('⚠️ 有舊資料沒填匯率','部分日幣花費沒有換算成台幣，未計入拆帳，請編輯補上匯率。'):'';
  if(acc=='總覽')return tabs+noJPY+card('總花費',`<b>${m(total)}</b>（${ex.length} 筆，約 ${m(total/PPL.length)} / 人）<br>${done?'✅ 目前全部已結清':'⏳ 還有未結清款項'}`)+
- card('每人狀況',`<table style="width:100%;border-collapse:collapse;font-size:14px"><tr><th align=left>人<th align=right>墊付<th align=right>應負擔<th align=right>狀態</tr>${PPL.map(p=>`<tr style="border-top:1px dashed #e3bfc4"><td>${p}<td align=right>${Math.round(P[p].paid).toLocaleString()}<td align=right>${Math.round(P[p].share).toLocaleString()}<td align=right>${stat(P[p].bal)}</tr>`).join('')}</table>`)+
+ card('類別佔比',pie(ex.reduce((s,o)=>(s[catOf(o)]=(s[catOf(o)]||0)+twd(o),s),{})))+card('每人狀況',`<table style="width:100%;border-collapse:collapse;font-size:14px"><tr><th align=left>人<th align=right>墊付<th align=right>應負擔<th align=right>狀態</tr>${PPL.map(p=>`<tr style="border-top:1px dashed #e3bfc4"><td>${p}<td align=right>${Math.round(P[p].paid).toLocaleString()}<td align=right>${Math.round(P[p].share).toLocaleString()}<td align=right>${stat(P[p].bal)}</tr>`).join('')}</table>`)+
  card('待轉帳（已扣除還款紀錄）',done?'沒有待轉帳款項 🎉':pl.map(([a,b,n])=>`<div>${a} → ${b}：<b>${m(n)}</b> <button data-a="${a}" data-b="${b}" data-n="${n}" onclick="settle(this.dataset.a,this.dataset.b,+this.dataset.n)">已轉帳</button></div>`).join(''))+
  `<button onclick="editEx()">＋ 新增花費</button> <button onclick="editPay()">＋ 記錄還款</button>`+
- `<h3>花費明細</h3>`+(ex.map(o=>card(`${esc(o.name)}　${m(twd(o))}`,`${o.date?esc(o.date)+'・':''}${esc(o.cat)}${o.cur=='JPY'?`・¥${esc(o.amt)}`:''}<br>付款：${mp(paidOf(o))}<br>分攤：${mp(shareOf(o))}<br>${exBtns(o)}`)).join('')||'尚無資料')+
+ `<h3>花費明細</h3>`+(ex.map(o=>card(`${esc(o.name)}　${m(twd(o))}`,`${o.date?esc(o.date)+'・':''}${catOf(o)}${o.cur=='JPY'?`・¥${esc(o.amt)}`:''}<br>付款：${mp(paidOf(o))}<br>分攤：${mp(shareOf(o))}<br>${exBtns(o)}`)).join('')||'尚無資料')+
  `<h3>還款紀錄</h3>`+(list('pay').map(o=>card(`${esc(o.from)} → ${esc(o.to)}　${m(o.amt)}`,`${o.date?esc(o.date)+'・':''}${esc(o.note)}<br>${payBtns(o)}`)).join('')||'尚無紀錄');
- const p=acc,q=P[p],mine=ex.filter(o=>shareOf(o)[p]),cats={};mine.forEach(o=>cats[o.cat||'未分類']=(cats[o.cat||'未分類']||0)+shareOf(o)[p]);
- return tabs+card(`${p} 目前花費`,`<b style="font-size:22px">${m(q.share)}</b><br>實際墊付：${m(q.paid)}<br>${stat(q.bal)}`+(Object.keys(cats).length?'<br><br>'+Object.entries(cats).map(([c,v])=>`${esc(c)}：${m(v)}`).join('<br>'):''))+
+ const p=acc,q=P[p],mine=ex.filter(o=>shareOf(o)[p]),cats={};mine.forEach(o=>cats[catOf(o)]=(cats[catOf(o)]||0)+shareOf(o)[p]);
+ return tabs+card(`${p} 目前花費`,`<b style="font-size:22px">${m(q.share)}</b><br>實際墊付：${m(q.paid)}<br>${stat(q.bal)}`+'')+card('類別佔比',pie(cats))+
  (q.bal?card('待處理',plan(P).filter(([a,b])=>a==p||b==p).map(([a,b,n])=>`${a} → ${b}：<b>${m(n)}</b>`).join('<br>')):'')+
- `<button onclick="editEx()">＋ 新增花費</button>`+`<h3>${p} 的花費明細</h3>`+(mine.map(o=>card(`${esc(o.name)}　${m(shareOf(o)[p])}`,`${o.date?esc(o.date)+'・':''}${esc(o.cat)}・全額 ${m(twd(o))}・付款：${mp(paidOf(o))}`)).join('')||'沒有花費')+
+ `<button onclick="editEx()">＋ 新增花費</button>`+`<h3>${p} 的花費明細</h3>`+(mine.map(o=>card(`${esc(o.name)}　${m(shareOf(o)[p])}`,`${o.date?esc(o.date)+'・':''}${catOf(o)}・全額 ${m(twd(o))}・付款：${mp(paidOf(o))}`)).join('')||'沒有花費')+
  `<h3>${p} 的轉帳紀錄</h3>`+(list('pay').filter(o=>o.from==p||o.to==p).map(o=>card(`${esc(o.from)} → ${esc(o.to)}　${m(o.amt)}`,`${o.date?esc(o.date)+'・':''}${esc(o.note)}`)).join('')||'尚無紀錄')}
 // ===== 購買清單 =====
 const BC=['吃','用','喝','其他'];let bcat='吃';
