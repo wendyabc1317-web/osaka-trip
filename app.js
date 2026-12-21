@@ -60,7 +60,7 @@ async function sync(){const url=localStorage.api;if(!url){$('#st').textContent='
   if(!r.items)throw 0;let ch;r.items.forEach(o=>{if(!items[o.id]||o.ts>items[o.id].ts){items[o.id]=o;ch=1}});
   keep();localStorage.last=t0-600000;$('#st').textContent='✅ 已同步';if(ch&&!$('dialog').open)render()}
  catch{$('#st').textContent='⚠️ 未同步'}busy=0;if(again){again=0;sync()}}
-function edit(t,id){const o=items[id]||{id:t+Date.now()+Math.random().toString(36).slice(2,6),t,day,date:new Date().toLocaleDateString('sv'),cur:'JPY',...(t=='bag'&&{who:person})},d=$('dialog');
+function edit(t,id){const o=items[id]||{id:t+Date.now()+Math.random().toString(36).slice(2,6),t,day,date:new Date().toLocaleDateString('sv'),cur:'JPY',...(t=='bag'&&{who:person}),...(t=='buy'&&{cat:bcat})},d=$('dialog');
  d.innerHTML='<form method="dialog">'+Object.entries(F[t]).map(([k,l])=>{const op=OPT[k+'_'+t]||OPT[k],v=esc(o[k]);if(k=='who'&&t=='bag'&&!o.who)o.who='共用';
   if(k=='day'||k=='cur'||(k=='cat'&&t=='buy')||(k=='who'&&t=='bag'))return`${l}<select name="${k}">${op.map(x=>`<option ${x==o[k]?'selected':''}>${x}</option>`).join('')}</select>`;
   return`${l}<input name="${k}" value="${v}" ${k=='amt'?'type="number" step="any" required':k=='date'?'type="date"':k=='name'?'required':''} ${op?`list="l${k}"`:''}>${op?`<datalist id="l${k}">${op.map(x=>`<option>${x}`).join('')}</datalist>`:''}`}).join('')+''+(t=='it'||t=='buy'?'<div id="ph"></div><input type="file" id="pf" accept="image/*" multiple>':'')+'<button>儲存</button> <button value="x" formnovalidate>取消</button></form>';
@@ -82,12 +82,78 @@ card('🏠 金庵 KINAN（Airbnb）',img(2)+'<br>大阪市西成区天下茶屋2
 card('🧸 格局','1F：日式房間（臥室1，折疊雙人沙發床墊）、客廳、浴室、洗手間、廁所<br>2F：臥室2（2 張雙人床）、廁所<br>3F：臥室3（2 張雙人床）、臥室2（1 張雙人床）、淋浴間、廁所、洗手間、陽台')],
 ['📅 行程',()=>`<div class="days">${D.map(d=>`<button class="${d==day?'on':''}" onclick="day='${d}';render()">${d}</button>`).join('')}</div>${addB('it')}`+list('it').filter(o=>o.day==day).sort((a,b)=>parseInt(a.time?.replace(':',''))-parseInt(b.time?.replace(':',''))).map(o=>card(`${esc(o.time)}　${esc(o.name)}`,`🚇 ${esc(o.way||'—')}　⏳ ${esc(o.stay||'—')}<br>🏠 ${esc(o.home||'—')}<br>${o.note?esc(o.note)+'<br>':''}${pics(o)}${link(o.url,'🗺️ 路線')}${btns(o)}`)).join('')],
 ['🚇 交通',()=>card('關西機場 → Airbnb（電車備案）','南海機場線（往難波）→ 天下茶屋站下車 → 東出口（7-Eleven 前）步行約 5–7 分鐘'+img(1))+card('天下茶屋站 → 金庵 步行圖解',img(3))+card('接送車集合點（關西機場 T1 入境大廳）','北出口（T1N）：1F C 號門外<br>南出口（T1S）：1F D 號門外<br>上車前向司機確認預約人姓名與目的地<br>'+img(5))],
-['💰 記帳',()=>{const a=list('ex'),sum=f=>['JPY','TWD'].map(c=>c+' '+a.filter(o=>o.cur==c&&f(o)).reduce((s,o)=>s+Number(o.amt),0).toLocaleString()).join('｜');
- return card('總計',sum(()=>1)+[...new Set(a.map(o=>o.who||'未填'))].map(w=>`<br>${esc(w)} 付：${sum(o=>(o.who||'未填')==w)}`).join(''))+addB('ex')+a.sort((x,y)=>(y.date||'').localeCompare(x.date||'')).map(o=>card(`${esc(o.name)}　${esc(o.cur)} ${esc(o.amt)}`,`${esc(o.date)}・${esc(o.cat)}・${esc(o.who)}<br>${btns(o)}`)).join('')}],
+['💰 記帳',()=>acctPage()],
 ['🧳 行李',()=>{const a=list('bag'),of=o=>o.who||'共用';
  return`<div class="days">${['共用',...OPT.who,...new Set(a.map(of).filter(w=>w!='共用'&&!OPT.who.includes(w)))].map(w=>{const m=a.filter(o=>of(o)==w);return`<button class="${w==person?'on':''}" data-w="${esc(w)}" onclick="person=this.dataset.w;render()">${esc(w)}${m.length?` ${m.filter(o=>o.done).length}/${m.length}`:''}</button>`}).join('')}</div>`+addB('bag')+a.filter(o=>of(o)==person).map(row).join('')}],['🍜 餐廳',()=>places('food'),'food'],['🛍️ 店家',()=>places('shop'),'shop'],['⛩️ 景點',()=>places('spot'),'spot'],
-['🎁 購買清單',()=>addB('buy')+['吃','用','喝','其他'].map(c=>`<h3>${c}</h3>`+(list('buy').filter(o=>c=='其他'?!['吃','用','喝'].includes(o.cat):o.cat==c).map(row).join('')||'尚無品項')).join('')],
+['🎁 購買清單',()=>buyPage()],
 ['👫 共編',()=>card('同步設定',`<input id="u" placeholder="Apps Script 網址" value="${esc(localStorage.api)}"><input id="k" placeholder="旅伴通關碼" value="${esc(localStorage.pass)}"><button onclick="localStorage.api=$('#u').value.trim();localStorage.pass=$('#k').value;sync()">儲存並同步</button>`)]];
+// ===== 記帳（拆帳）=====
+const PPL=OPT.who,m=n=>'NT$ '+Math.round(n).toLocaleString();
+const sh5=a=>Object.fromEntries(a.map((v,i)=>[PPL[i],v]));
+add('ex',[
+{name:'去程機票（日幣換算台幣）',cat:'機票',paid:{'姐姐':50861},share:sh5([9336,10327,10327,10568,10303])},
+{name:'回程機票（虎航 IT210）',cat:'機票',paid:{'佩筠':45295},share:sh5([8549,9399,9399,9399,8549])},
+{name:'機場接送（Klook）',cat:'交通',paid:{'佩筠':9051},share:sh5([1973,1972,1972,1567,1567])},
+{name:'環球影城門票（5 張）',cat:'門票',paid:{'小狗先生':9913,'佩筠':2484},share:sh5([2479,2479,2480,2480,2479])},
+{name:'環球影城快速通關（5 張）',cat:'門票',paid:{'佩筠':20872},share:sh5([3924,4341,3924,4342,4341])},
+{name:'雲霄飛車加購快通',cat:'門票',paid:{'佩筠':3298},share:{'小狗先生':3298}},
+{name:'住宿（5 人均分）',cat:'住宿',paid:{'佩筠':14480},share:sh5([2896,2896,2896,2896,2896])}
+].map(o=>({...o,custom:1,cur:'TWD',date:'',amt:Object.values(o.share).reduce((a,b)=>a+b,0),twd:Object.values(o.share).reduce((a,b)=>a+b,0)})));
+add('pay',[['爸爸','姐姐',19863],['爸爸','佩筠',9294],['媽媽','佩筠',31414],['小狗先生','佩筠',23520]].map(([from,to,amt])=>({from,to,amt,date:'',note:'原拆帳表，已結清'})));
+seed.forEach(s=>items[s.id]||=s);keep();
+const eq=(t,a)=>{const b=Math.floor(t/a.length),r=t-b*a.length;return Object.fromEntries(a.map((p,i)=>[p,b+(i<r?1:0)]))};
+const twd=o=>+(o.twd??(o.cur=='TWD'?o.amt:0))||0;
+const paidOf=o=>o.paid||(PPL.includes(o.who)?{[o.who]:twd(o)}:{}),shareOf=o=>o.share||eq(twd(o),PPL);
+function calc(){const P={};PPL.forEach(p=>P[p]={paid:0,share:0,out:0,inn:0});
+ list('ex').forEach(o=>{const a=paidOf(o),b=shareOf(o);for(const k in a)if(P[k])P[k].paid+=a[k];for(const k in b)if(P[k])P[k].share+=b[k]});
+ list('pay').forEach(o=>{if(P[o.from])P[o.from].out+=+o.amt;if(P[o.to])P[o.to].inn+=+o.amt});
+ for(const k in P)P[k].bal=Math.round(P[k].paid-P[k].share+P[k].out-P[k].inn);return P}
+function plan(P){const dr=[],cr=[];for(const k in P){const b=P[k].bal;if(b<0)dr.push([k,-b]);else if(b>0)cr.push([k,b])}
+ dr.sort((a,b)=>b[1]-a[1]);cr.sort((a,b)=>b[1]-a[1]);const out=[];
+ while(dr.length&&cr.length){const t=Math.min(dr[0][1],cr[0][1]);out.push([dr[0][0],cr[0][0],t]);dr[0][1]-=t;cr[0][1]-=t;if(dr[0][1]<=0)dr.shift();if(cr[0][1]<=0)cr.shift()}return out}
+const stat=b=>b==0?'✅ 已結清':b>0?`應收 ${m(b)}`:`應付 ${m(-b)}`;
+const mp=o=>Object.entries(o).filter(([,v])=>v).map(([k,v])=>`${esc(k)} ${Math.round(v).toLocaleString()}`).join('・');
+const exBtns=o=>`<button onclick="editEx('${o.id}')">✏️</button> <button onclick="del('${o.id}')">🗑️</button>`;
+const payBtns=o=>`<button onclick="editPay('${o.id}')">✏️</button> <button onclick="del('${o.id}')">🗑️</button>`;
+const nid=t=>t+Date.now()+Math.random().toString(36).slice(2,6),today=()=>new Date().toLocaleDateString('sv');
+const sel=(n,a,v)=>`<select name="${n}">${a.map(x=>`<option ${x==v?'selected':''}>${esc(x)}</option>`).join('')}</select>`;
+function editEx(id){const o=items[id]||{id:nid('ex'),t:'ex',date:today(),cur:'JPY',rate:localStorage.rate||'',cat:'',name:'',amt:''},d=$('dialog'),pk=Object.keys(paidOf(o));
+ const picked=o.share?Object.keys(o.share):PPL;
+ d.innerHTML=`<form method="dialog">日期<input name="date" type="date" value="${esc(o.date)}">項目<input name="name" required value="${esc(o.name)}">分類<input name="cat" list="lcat" value="${esc(o.cat)}"><datalist id="lcat">${['餐飲','住宿','門票','伴手禮','交通','機票'].map(x=>`<option>${x}`).join('')}</datalist>`+
+ (o.custom?`<p><small>這筆是原拆帳表的資料（付款人 ${mp(paidOf(o))}；分攤 ${mp(o.share)}），金額與分攤不可在此修改，如需調整請刪除後重新新增。</small></p>`:
+ `金額<input name="amt" type="number" step="any" required value="${esc(o.amt)}">幣別${sel('cur',['JPY','TWD'],o.cur)}匯率（日幣才需填：1 日幣 ＝ 幾台幣）<input name="rate" type="number" step="any" value="${esc(o.rate)}">誰付款${sel('payer',PPL,pk[0])}<div>分攤對象（平均分攤）<br>${PPL.map(p=>`<label><input type="checkbox" name="sp" value="${p}" style="width:auto" ${picked.includes(p)?'checked':''}> ${p}</label> `).join('')}</div>`)+
+ `<br><button>儲存</button> <button value="x" formnovalidate>取消</button></form>`;
+ d.querySelector('form').onsubmit=e=>{if(e.submitter.value=='x')return;const f=Object.fromEntries(new FormData(e.target));
+  if(o.custom){put({...o,date:f.date,name:f.name,cat:f.cat});return}
+  const sp=[...e.target.querySelectorAll('[name=sp]:checked')].map(x=>x.value),rate=f.cur=='TWD'?1:+f.rate;
+  if(!sp.length||!(rate>0)){e.preventDefault();alert(!sp.length?'請至少勾選一位分攤對象':'請填匯率');return}
+  if(f.cur=='JPY')localStorage.rate=f.rate;const t=Math.round(+f.amt*rate);
+  put({...o,date:f.date,name:f.name,cat:f.cat,amt:+f.amt,cur:f.cur,rate:f.rate,twd:t,paid:{[f.payer]:t},share:eq(t,sp)})};d.showModal()}
+function editPay(id,pre){const o=items[id]||{id:nid('pay'),t:'pay',date:today(),from:PPL[0],to:PPL[3],amt:'',note:'',...pre},d=$('dialog');
+ d.innerHTML=`<form method="dialog">日期<input name="date" type="date" value="${esc(o.date)}">誰轉帳${sel('from',PPL,o.from)}轉給誰${sel('to',PPL,o.to)}金額（NT$）<input name="amt" type="number" step="1" required value="${esc(o.amt)}">備註<input name="note" value="${esc(o.note)}"><button>儲存</button> <button value="x" formnovalidate>取消</button></form>`;
+ d.querySelector('form').onsubmit=e=>{if(e.submitter.value=='x')return;const f=Object.fromEntries(new FormData(e.target));
+  if(f.from==f.to){e.preventDefault();alert('轉帳人和收款人不能是同一人');return}put({...o,...f,amt:Math.round(+f.amt)})};d.showModal()}
+const settle=(a,b,n)=>confirm(`記錄「${a} 已轉 ${m(n)} 給 ${b}」？`)&&put({id:nid('pay'),t:'pay',from:a,to:b,amt:n,date:today(),note:''});
+let acc='總覽';
+function acctPage(){const P=calc(),ex=list('ex').sort((x,y)=>(y.date||'').localeCompare(x.date||'')),total=ex.reduce((s,o)=>s+twd(o),0),pl=plan(P),done=!pl.length;
+ const tabs=`<div class="days">${['總覽',...PPL].map(w=>`<button class="${w==acc?'on':''}" data-w="${w}" onclick="acc=this.dataset.w;render()">${w}</button>`).join('')}</div>`;
+ const noJPY=ex.filter(o=>o.cur=='JPY'&&!o.twd).length?card('⚠️ 有舊資料沒填匯率','部分日幣花費沒有換算成台幣，未計入拆帳，請編輯補上匯率。'):'';
+ if(acc=='總覽')return tabs+noJPY+card('總花費',`<b>${m(total)}</b>（${ex.length} 筆，約 ${m(total/PPL.length)} / 人）<br>${done?'✅ 目前全部已結清':'⏳ 還有未結清款項'}`)+
+ card('每人狀況',`<table style="width:100%;border-collapse:collapse;font-size:14px"><tr><th align=left>人<th align=right>墊付<th align=right>應負擔<th align=right>狀態</tr>${PPL.map(p=>`<tr style="border-top:1px dashed #e3bfc4"><td>${p}<td align=right>${Math.round(P[p].paid).toLocaleString()}<td align=right>${Math.round(P[p].share).toLocaleString()}<td align=right>${stat(P[p].bal)}</tr>`).join('')}</table>`)+
+ card('待轉帳（已扣除還款紀錄）',done?'沒有待轉帳款項 🎉':pl.map(([a,b,n])=>`<div>${a} → ${b}：<b>${m(n)}</b> <button data-a="${a}" data-b="${b}" data-n="${n}" onclick="settle(this.dataset.a,this.dataset.b,+this.dataset.n)">已轉帳</button></div>`).join(''))+
+ `<button onclick="editEx()">＋ 新增花費</button> <button onclick="editPay()">＋ 記錄還款</button>`+
+ `<h3>花費明細</h3>`+(ex.map(o=>card(`${esc(o.name)}　${m(twd(o))}`,`${o.date?esc(o.date)+'・':''}${esc(o.cat)}${o.cur=='JPY'?`・¥${esc(o.amt)}`:''}<br>付款：${mp(paidOf(o))}<br>分攤：${mp(shareOf(o))}<br>${exBtns(o)}`)).join('')||'尚無資料')+
+ `<h3>還款紀錄</h3>`+(list('pay').map(o=>card(`${esc(o.from)} → ${esc(o.to)}　${m(o.amt)}`,`${o.date?esc(o.date)+'・':''}${esc(o.note)}<br>${payBtns(o)}`)).join('')||'尚無紀錄');
+ const p=acc,q=P[p],mine=ex.filter(o=>shareOf(o)[p]),cats={};mine.forEach(o=>cats[o.cat||'未分類']=(cats[o.cat||'未分類']||0)+shareOf(o)[p]);
+ return tabs+card(`${p} 目前花費`,`<b style="font-size:22px">${m(q.share)}</b><br>實際墊付：${m(q.paid)}<br>${stat(q.bal)}`+(Object.keys(cats).length?'<br><br>'+Object.entries(cats).map(([c,v])=>`${esc(c)}：${m(v)}`).join('<br>'):''))+
+ (q.bal?card('待處理',plan(P).filter(([a,b])=>a==p||b==p).map(([a,b,n])=>`${a} → ${b}：<b>${m(n)}</b>`).join('<br>')):'')+
+ `<button onclick="editEx()">＋ 新增花費</button>`+`<h3>${p} 的花費明細</h3>`+(mine.map(o=>card(`${esc(o.name)}　${m(shareOf(o)[p])}`,`${o.date?esc(o.date)+'・':''}${esc(o.cat)}・全額 ${m(twd(o))}・付款：${mp(paidOf(o))}`)).join('')||'沒有花費')+
+ `<h3>${p} 的轉帳紀錄</h3>`+(list('pay').filter(o=>o.from==p||o.to==p).map(o=>card(`${esc(o.from)} → ${esc(o.to)}　${m(o.amt)}`,`${o.date?esc(o.date)+'・':''}${esc(o.note)}`)).join('')||'尚無紀錄')}
+// ===== 購買清單 =====
+const BC=['吃','用','喝','其他'];let bcat='吃';
+const inB=(o,c)=>c=='其他'?!['吃','用','喝'].includes(o.cat):o.cat==c;
+function buyPage(){const a=list('buy');return `<div class="days">${BC.map(c=>{const n=a.filter(o=>inB(o,c));return`<button class="${c==bcat?'on':''}" onclick="bcat='${c}';render()">${c}${n.length?` ${n.filter(o=>o.done).length}/${n.length}`:''}</button>`}).join('')}</div>`+addB('buy')+(a.filter(o=>inB(o,bcat)).map(row).join('')||'<p>這一類尚無品項</p>')}
+
 function render(){map?.remove();map=null;$('nav').innerHTML=pages.map((p,i)=>`<button class="${i==tab?'on':''}" onclick="tab=${i};render();scrollTo(0,0)">${p[0]}</button>`).join('');
  $('main').innerHTML=pages[tab][1]();if(pages[tab][2])draw(pages[tab][2])}
 const geo=get('geo',{});let chain=Promise.resolve();
