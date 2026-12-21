@@ -55,7 +55,7 @@ const keep=()=>{try{localStorage.items=JSON.stringify(items)}catch{alert('此裝
 function put(o){o.ts=Date.now();items[o.id]=o;keep();render();sync()}
 async function sync(){const url=localStorage.api;if(!url){$('#st').textContent='僅存本機';return}
  if(busy){again=1;return}busy=1;
- try{const r=await(await fetch(url,{method:'POST',body:JSON.stringify({key:localStorage.key||'',items:Object.values(items).filter(o=>o.ts)})})).json();
+ try{const r=await(await fetch(url,{method:'POST',body:JSON.stringify({key:localStorage.pass||'',items:Object.values(items).filter(o=>o.ts)})})).json();
   if(!r.items)throw 0;let ch;r.items.forEach(o=>{if(!items[o.id]||o.ts>items[o.id].ts){items[o.id]=o;ch=1}});
   keep();$('#st').textContent='✅ 已同步';if(ch&&!$('dialog').open)render()}
  catch{$('#st').textContent='⚠️ 未同步'}busy=0;if(again){again=0;sync()}}
@@ -82,7 +82,7 @@ card('🧸 格局','1F：日式房間（臥室1，折疊雙人沙發床墊）、
  return card('總計',sum(()=>1)+[...new Set(a.map(o=>o.who||'未填'))].map(w=>`<br>${esc(w)} 付：${sum(o=>(o.who||'未填')==w)}`).join(''))+addB('ex')+a.sort((x,y)=>(y.date||'').localeCompare(x.date||'')).map(o=>card(`${esc(o.name)}　${esc(o.cur)} ${esc(o.amt)}`,`${esc(o.date)}・${esc(o.cat)}・${esc(o.who)}<br>${btns(o)}`)).join('')}],
 ['🧳 行李',()=>simple('bag')],['🍜 餐廳',()=>places('food'),'food'],['🛍️ 店家',()=>places('shop'),'shop'],['⛩️ 景點',()=>places('spot'),'spot'],
 ['🎁 購買清單',()=>addB('buy')+['吃','用','喝'].map(c=>`<h3>${c}</h3>`+(list('buy').filter(o=>o.cat==c).map(row).join('')||'尚無品項')).join('')],
-['👫 共編',()=>card('同步設定',`<input id="u" placeholder="Apps Script 網址" value="${esc(localStorage.api)}"><input id="k" placeholder="旅伴通關碼" value="${esc(localStorage.key)}"><button onclick="localStorage.api=$('#u').value.trim();localStorage.key=$('#k').value;sync()">儲存並同步</button>`)]];
+['👫 共編',()=>card('同步設定',`<input id="u" placeholder="Apps Script 網址" value="${esc(localStorage.api)}"><input id="k" placeholder="旅伴通關碼" value="${esc(localStorage.pass)}"><button onclick="localStorage.api=$('#u').value.trim();localStorage.pass=$('#k').value;sync()">儲存並同步</button>`)]];
 function render(){map?.remove();map=null;$('nav').innerHTML=pages.map((p,i)=>`<button class="${i==tab?'on':''}" onclick="tab=${i};render();scrollTo(0,0)">${p[0]}</button>`).join('');
  $('main').innerHTML=pages[tab][1]();if(pages[tab][2])draw(pages[tab][2])}
 const geo=get('geo',{});let chain=Promise.resolve();
