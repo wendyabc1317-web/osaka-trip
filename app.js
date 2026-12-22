@@ -1,15 +1,15 @@
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const gm=q=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q);
 const link=(u,t)=>/^https?:\/\//.test(u)?`<a class="btn" target="_blank" rel="noopener" href="${esc(u)}">${t}</a> `:'';
-const pics=o=>(o.img||[]).filter(s=>/^data:image\/jpeg;base64,/.test(s)).map(s=>`<img src="${s}" style="width:31%;margin:1%">`).join('');
+const pics=o=>{const a=(o.img||[]).filter(x=>/^data:image\/jpeg;base64,/.test(x));return a.length?`<div class="pics">${a.map(x=>`<img src="${x}" alt="">`).join('')}</div>`:''};
 const card=(h,b)=>`<div class="card"><h3>${h}</h3>${b}</div>`,img=n=>`<img loading="lazy" src="p${n}.jpg" alt="">`;
 const D=['12/24','12/25','12/26','12/27','12/28'];
 const F={it:{day:'日期',time:'時間',name:'景點／事項',way:'交通方式',stay:'預計停留',home:'住宿',note:'備註',url:'連結'},
 ex:{date:'日期',name:'項目',cat:'分類（可自行輸入）',amt:'金額',cur:'幣別',who:'誰付款'},
-bag:{name:'物品',cat:'分類',who:'負責人',note:'備註'},buy:{cat:'分類',name:'品項',note:'備註'},
+doc:{name:'項目名稱',note:'備註'},bag:{name:'物品',cat:'分類',who:'負責人',note:'備註'},buy:{cat:'分類',name:'品項',note:'備註'},
 food:{name:'名稱',hours:'營業時間',addr:'地址',q:'地圖搜尋字詞',url:'連結',pos:'座標（緯度,經度）',note:'備註'}};
 F.shop=F.spot=F.food;
-const OPT={who_bag:['共用','爸爸','媽媽','姐姐','漂亮寶貝','小狗先生'],day:D,cur:['JPY','TWD'],cat_ex:['餐飲','住宿','門票','伴手禮','交通'],cat_buy:['吃','用','喝','其他'],who:['爸爸','媽媽','姐姐','漂亮寶貝','小狗先生']};
+const OPT={who_bag:['共用','爸爸','媽媽','姐姐','漂亮寶貝','小狗先生'],day:D,cur:['JPY','TWD'],cat_ex:['餐飲','住宿','門票','伴手禮','交通'],cat_buy:['吃','用','喝','避雷','其他'],who:['爸爸','媽媽','姐姐','漂亮寶貝','小狗先生']};
 const BCATS=['證件錢財','衣物','盥洗保養','電子用品','藥品','其他'];OPT.cat_bag=BCATS;
 const seed=[];const add=(t,a)=>a.forEach((o,i)=>seed.push({id:t+'-s'+i,t,ts:0,...o}));
 const home='Airbnb 金庵';
@@ -69,10 +69,10 @@ function fullSync(){try{delete localStorage.sent;localStorage.srv=0}catch{}$('#s
 function edit(t,id){const o=items[id]||{id:t+Date.now()+Math.random().toString(36).slice(2,6),t,day,date:new Date().toLocaleDateString('sv'),cur:'JPY',...(t=='bag'&&{who:person=='全部'?'共用':person,cat:'其他'}),...(t=='buy'&&{cat:bcat})},d=$('dialog');if(t=='bag'&&!BCATS.includes(o.cat))o.cat='其他';
  d.innerHTML='<form method="dialog">'+Object.entries(F[t]).map(([k,l])=>{const op=OPT[k+'_'+t]||OPT[k],v=esc(o[k]);if(k=='who'&&t=='bag'&&!o.who)o.who='共用';if(k=='cat'&&t=='bag'&&!BCATS.includes(o.cat))o.cat='其他';
   if(k=='day'||k=='cur'||(k=='cat'&&(t=='buy'||t=='bag'))||(k=='who'&&t=='bag'))return`${l}<select name="${k}">${op.map(x=>`<option ${x==o[k]?'selected':''}>${x}</option>`).join('')}</select>`;
-  if(k=='note')return`${l}<textarea name="note" rows="3">${v}</textarea>`;return`${l}<input name="${k}" value="${v}" ${k=='amt'?'type="number" step="any" required':k=='date'?'type="date"':k=='name'?'required':''} ${op?`list="l${k}"`:''}>${op?`<datalist id="l${k}">${op.map(x=>`<option>${x}`).join('')}</datalist>`:''}`}).join('')+''+(t=='it'||t=='buy'?'<div id="ph"></div><input type="file" id="pf" accept="image/*" multiple>':'')+'<button>儲存</button> <button value="x" formnovalidate>取消</button></form>';
- let imgs=[...(o.img||[])];const ph=()=>{const h=d.querySelector('#ph');if(h)h.innerHTML=imgs.map((s,i)=>`<img src="${s}" style="width:30%" onclick="this.dispatchEvent(new CustomEvent('rm',{bubbles:true,detail:${i}}))">`).join('')+(imgs.length?'<br><small>點照片可移除（最多 3 張）</small>':'')};
+  if(k=='note')return`${l}<textarea name="note" rows="3">${v}</textarea>`;return`${l}<input name="${k}" value="${v}" ${k=='amt'?'type="number" step="any" required':k=='date'?'type="date"':k=='name'?'required':''} ${op?`list="l${k}"`:''}>${op?`<datalist id="l${k}">${op.map(x=>`<option>${x}`).join('')}</datalist>`:''}`}).join('')+''+(t=='it'||t=='buy'||t=='doc'?'<div id="ph"></div><input type="file" id="pf" accept="image/*" multiple>':'')+'<button>儲存</button> <button value="x" formnovalidate>取消</button></form>';
+ const MAXP=t=='doc'?4:3,PX=t=='doc'?900:600;let imgs=[...(o.img||[])];const ph=()=>{const h=d.querySelector('#ph');if(h)h.innerHTML=imgs.map((s,i)=>`<img src="${s}" style="width:30%" onclick="this.dispatchEvent(new CustomEvent('rm',{bubbles:true,detail:${i}}))">`).join('')+(imgs.length?'<br><small>點照片可移除（最多 ${MAXP} 張）</small>':'')};
  ph();d.onrm=0;d.addEventListener('rm',e=>{imgs.splice(e.detail,1);ph()});
- const pf=d.querySelector('#pf');if(pf)pf.onchange=async()=>{for(const f of pf.files){if(imgs.length>=3)break;try{const b=await createImageBitmap(f),k=Math.min(1,600/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;c.getContext('2d').drawImage(b,0,0,c.width,c.height);imgs.push(c.toDataURL('image/jpeg',.6))}catch{alert('無法讀取這張照片')}}pf.value='';ph()};
+ const pf=d.querySelector('#pf');if(pf)pf.onchange=async()=>{for(const f of pf.files){if(imgs.length>=MAXP){alert('最多 '+MAXP+' 張照片');break}try{const b=await createImageBitmap(f),k=Math.min(1,PX/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;c.getContext('2d').drawImage(b,0,0,c.width,c.height);imgs.push(c.toDataURL('image/jpeg',t=='doc'?.65:.6))}catch{alert('無法讀取這張照片')}}pf.value='';ph()};
  d.querySelector('form').onsubmit=e=>{if(e.submitter.value!='x')put({...o,...Object.fromEntries(new FormData(e.target)),...(imgs.length||o.img?{img:imgs}:{})})};d.showModal()}
 const del=id=>confirm('確定刪除？')&&put({...items[id],del:1});
 const tog=id=>put({...items[id],done:!items[id].done});
@@ -83,7 +83,7 @@ const btns=o=>ib(o,`edit('${o.t}','${o.id}')`);
 const addB=t=>`<button onclick="edit('${t}')">＋ 新增</button>`;
 const check=o=>`<input type="checkbox" class="cb" aria-label="完成" ${o.done?'checked':''} onchange="tog('${o.id}')">`;
 const row=o=>`<div class="card ${o.done?'done':''}"><h3>${check(o)}${esc(o.name)}</h3>${o.hours?'🕒 '+esc(o.hours)+'<br>':''}${[o.addr&&esc(o.addr),o.note&&nl(o.note)].filter(Boolean).join('<br>')}${pics(o)}${bar(link(o.url||gm(o.q||o.name+' '+(o.addr||'')),'📍 地圖'),btns(o))}</div>`;
-const todo=o=>`<div class="todo ${o.done?'done':''}">${check(o)}<div class="t"><div class="n">${esc(o.name)}</div>${o.note?`<div class="s">${nl(o.note)}</div>`:''}${pics(o)}</div>${btns(o)}</div>`;
+const todo=o=>{const nc=o.t=='buy'&&o.cat=='避雷';return`<div class="todo ${o.done&&!nc?'done':''}">${nc?'':check(o)}<div class="t"><div class="n">${esc(o.name)}</div>${o.note?`<div class="s">${nl(o.note)}</div>`:''}${pics(o)}</div>${btns(o)}</div>`};
 const simple=t=>addB(t)+list(t).map(row).join('');
 const places=t=>`<div id="map"></div><p><button onclick="locate()">📡 我的位置</button> ${addB(t)}<br><small>標記由 OpenStreetMap 依名稱定位，可能有偏差或找不到；可在編輯欄填座標修正。營業時間來源：Google 地圖（2026/12/21 查詢），年末年始請再確認。</small></p>`+list(t).map(row).join('');
 const pages=[['✈️ 航班住宿',()=>card('去程 12/24（四）','臺灣虎航 IT210　TPE → KIX<br>7:00 起飛，10:25 抵達<br>報到：第 1 航廈')+
@@ -97,13 +97,14 @@ card('🧸 格局','1F：日式房間（臥室1，折疊雙人沙發床墊）、
 ['🧳 行李',()=>{const a=list('bag'),of=o=>o.who||'共用',bc=o=>BCATS.includes(o.cat)?o.cat:'其他',
  chips=['全部','共用',...OPT.who,...new Set(a.map(of).filter(w=>w!='共用'&&!OPT.who.includes(w)))],
  sel=w=>w=='全部'?a:a.filter(o=>of(o)==w),cur=sel(person),dn=cur.filter(o=>o.done).length,pct=cur.length?Math.round(dn/cur.length*100):0;
- return`<div class="bar" style="margin:4px 0"><div><small style="letter-spacing:2px">PACK WITH LOVE</small><h2 style="margin:0">行李準備</h2></div>${addB('bag')}</div>`+
+ return`<div class="bar" style="margin:4px 0"><div><h2 style="margin:0">行李準備</h2></div>${addB('bag')}</div>`+
  `<div class="prog"><div class="bar" style="margin:0;align-items:flex-end"><div><small>打包進度${person=='全部'?'':'・'+esc(person)}</small><div style="font-size:28px"><b>${dn}</b> / ${cur.length}</div></div><div style="font-size:28px">${pct}%</div></div><div class="pbar"><i style="width:${pct}%"></i></div></div>`+
  `<div class="days">${chips.map(w=>{const n=sel(w);return`<button class="${w==person?'on':''}" data-w="${esc(w)}" onclick="person=this.dataset.w;render()">${esc(w)}${n.length?` ${n.filter(o=>o.done).length}/${n.length}`:''}</button>`}).join('')}</div>`+
  (BCATS.map(c=>{const g=cur.filter(o=>bc(o)==c);return g.length?`<div class="card"><h3 class="bar" style="margin:0 0 2px"><span>${c}</span><small>${g.filter(o=>o.done).length}/${g.length}</small></h3>${g.map(todo).join('')}</div>`:''}).join('')||'<p>這裡還沒有物品，按右上角「＋ 新增」開始準備。</p>')}],
 ['🍜 餐廳',()=>places('food'),'food'],['🛍️ 店家',()=>places('shop'),'shop'],['⛩️ 景點',()=>places('spot'),'spot'],
 ['🎁 購買清單',()=>buyPage()],
-['👫 共編',()=>card('同步設定',`<input id="u" placeholder="Apps Script 網址" value="${esc(localStorage.api)}"><input id="k" placeholder="旅伴通關碼" value="${esc(localStorage.pass)}"><button onclick="localStorage.api=$('#u').value.trim();localStorage.pass=$('#k').value;sync()">儲存並同步</button>`)+card('同步狀態',`目前狀態：${$('#st').textContent||'—'}<br>本機資料 ${Object.values(items).filter(o=>o.ts).length} 筆，尚未上傳 ${pending()} 筆<br><small>每位旅伴都要填相同的網址與通關碼。新增的項目沒出現在別人手機時，請兩邊都按下面的按鈕。</small><br><button onclick="fullSync()">🔄 重新完整同步</button>`)]];
+['📄 文件',()=>addB('doc')+(list('doc').map(o=>card(esc(o.name),`${o.note?nl(o.note)+'<br>':''}${pics(o)}${bar('',btns(o))}`)).join('')||'<p>可以放護照、訂位、電子票券等資料，按「＋ 新增」加入名稱、照片和備註。</p>')],
+['👫 共編',()=>card('同步設定',`<input id="u" placeholder="Apps Script 網址" value="${esc(localStorage.api)}"><input id="k" placeholder="旅伴通關碼" value="${esc(localStorage.pass)}"><button onclick="localStorage.api=$('#u').value.trim();localStorage.pass=$('#k').value;sync()">儲存並同步</button>`)+card('同步狀態',`目前狀態：${$('#st').textContent||'—'}<br>本機資料 ${Object.values(items).filter(o=>o.ts).length} 筆，尚未上傳 ${pending()} 筆<br>儲存空間約 ${(JSON.stringify(items).length/1e6).toFixed(1)} MB（瀏覽器上限約 5 MB，照片多時請留意）<br><small>每位旅伴都要填相同的網址與通關碼。新增的項目沒出現在別人手機時，請兩邊都按下面的按鈕。</small><br><button onclick="fullSync()">🔄 重新完整同步</button>`)]];
 // ===== 記帳（拆帳）=====
 const PPL=OPT.who,m=n=>'NT$ '+Math.round(n).toLocaleString();
 const sh5=a=>Object.fromEntries(a.map((v,i)=>[PPL[i],v]));
@@ -172,9 +173,9 @@ function acctPage(){const P=calc(),ex=list('ex').sort((x,y)=>(y.date||'').locale
  `<button onclick="editEx()">＋ 新增花費</button>`+`<h3>${p} 的花費明細</h3>`+(mine.map(o=>card(`${esc(o.name)}　${m(shareOf(o)[p])}`,`${o.date?esc(o.date)+'・':''}${catOf(o)}・全額 ${m(twd(o))}・付款：${mp(paidOf(o))}`)).join('')||'沒有花費')+
  `<h3>${p} 的轉帳紀錄</h3>`+(list('pay').filter(o=>o.from==p||o.to==p).map(o=>card(`${esc(o.from)} → ${esc(o.to)}　${m(o.amt)}`,`${o.date?esc(o.date)+'・':''}${esc(o.note)}`)).join('')||'尚無紀錄')}
 // ===== 購買清單 =====
-const BC=['吃','用','喝','其他'];let bcat='吃';
-const inB=(o,c)=>c=='其他'?!['吃','用','喝'].includes(o.cat):o.cat==c;
-function buyPage(){const a=list('buy');return `<div class="days">${BC.map(c=>{const n=a.filter(o=>inB(o,c));return`<button class="${c==bcat?'on':''}" onclick="bcat='${c}';render()">${c}${n.length?` ${n.filter(o=>o.done).length}/${n.length}`:''}</button>`}).join('')}</div>`+addB('buy')+((g=>g.length?`<div class="card">${g.map(todo).join('')}</div>`:'<p>這一類尚無品項</p>')(a.filter(o=>inB(o,bcat))))}
+const BC=['吃','用','喝','避雷','其他'];let bcat='吃';
+const inB=(o,c)=>c=='其他'?!['吃','用','喝','避雷'].includes(o.cat):o.cat==c;
+function buyPage(){const a=list('buy');return `<div class="days">${BC.map(c=>{const n=a.filter(o=>inB(o,c));return`<button class="${c==bcat?'on':''}" onclick="bcat='${c}';render()">${c}${n.length?(c=='避雷'?` ${n.length}`:` ${n.filter(o=>o.done).length}/${n.length}`):''}</button>`}).join('')}</div>`+addB('buy')+((g=>g.length?`<div class="card">${g.map(todo).join('')}</div>`:'<p>這一類尚無品項</p>')(a.filter(o=>inB(o,bcat))))}
 
 // ===== 天氣 =====
 const WL=[['大阪市區・難波',34.6668,135.5020],['環球影城',34.6654,135.4323],['勝尾寺',34.8658,135.4911],['大阪城',34.6873,135.5259],['關西機場',34.4347,135.2440]];
@@ -236,3 +237,11 @@ document.addEventListener('click',e=>{const i=e.target.closest&&e.target.closest
  v.onclick=ev=>{if(ev.target.closest('.lbs img'))v.classList.toggle('z');else close()};document.body.appendChild(v)});
 setInterval(()=>{if(!document.hidden&&isWx()&&!$('dialog').open){const w=WX[wloc];if(w?.d)w.t=0;else if(w?.err)delete WX[wloc];render()}},600000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&isWx()&&!$('dialog').open)render()});
+
+const pcss=document.createElement('style');pcss.textContent='.pics{display:flex;gap:6px;margin:6px 0}.pics img{flex:none;max-width:none;width:31%;height:auto;margin:0}';document.head.appendChild(pcss);
+function fixPics(){document.querySelectorAll('main .pics').forEach(c=>{const im=[...c.querySelectorAll('img')],gap=6;
+ const go=()=>{const cw=c.clientWidth;if(!cw)return;const d=im.map(i=>[i.naturalWidth||1,i.naturalHeight||1]);let H=Math.min(280,Math.max(...d.map(([w,h])=>cw*.31*h/w)));
+  const rw=d.reduce((t,[w,h])=>t+w/h,0),avail=cw-gap*(im.length-1);if(H*rw>avail)H=avail/rw;im.forEach(i=>{i.style.height=H+'px';i.style.width='auto'})};
+ Promise.all(im.map(i=>i.decode?i.decode().catch(()=>0):0)).then(go)})}
+{const r0=render;render=function(){r0();fixPics()}}
+addEventListener('resize',fixPics);fixPics();
