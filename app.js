@@ -69,27 +69,28 @@ function fullSync(){try{delete localStorage.sent;localStorage.srv=0}catch{}$('#s
 function edit(t,id){const o=items[id]||{id:t+Date.now()+Math.random().toString(36).slice(2,6),t,day,date:new Date().toLocaleDateString('sv'),cur:'JPY',...(t=='bag'&&{who:person=='全部'?'共用':person,cat:'其他'}),...(t=='buy'&&{cat:bcat})},d=$('dialog');if(t=='bag'&&!BCATS.includes(o.cat))o.cat='其他';
  d.innerHTML='<form method="dialog">'+Object.entries(F[t]).map(([k,l])=>{const op=OPT[k+'_'+t]||OPT[k],v=esc(o[k]);if(k=='who'&&t=='bag'&&!o.who)o.who='共用';if(k=='cat'&&t=='bag'&&!BCATS.includes(o.cat))o.cat='其他';
   if(k=='day'||k=='cur'||(k=='cat'&&(t=='buy'||t=='bag'))||(k=='who'&&t=='bag'))return`${l}<select name="${k}">${op.map(x=>`<option ${x==o[k]?'selected':''}>${x}</option>`).join('')}</select>`;
-  return`${l}<input name="${k}" value="${v}" ${k=='amt'?'type="number" step="any" required':k=='date'?'type="date"':k=='name'?'required':''} ${op?`list="l${k}"`:''}>${op?`<datalist id="l${k}">${op.map(x=>`<option>${x}`).join('')}</datalist>`:''}`}).join('')+''+(t=='it'||t=='buy'?'<div id="ph"></div><input type="file" id="pf" accept="image/*" multiple>':'')+'<button>儲存</button> <button value="x" formnovalidate>取消</button></form>';
+  if(k=='note')return`${l}<textarea name="note" rows="3">${v}</textarea>`;return`${l}<input name="${k}" value="${v}" ${k=='amt'?'type="number" step="any" required':k=='date'?'type="date"':k=='name'?'required':''} ${op?`list="l${k}"`:''}>${op?`<datalist id="l${k}">${op.map(x=>`<option>${x}`).join('')}</datalist>`:''}`}).join('')+''+(t=='it'||t=='buy'?'<div id="ph"></div><input type="file" id="pf" accept="image/*" multiple>':'')+'<button>儲存</button> <button value="x" formnovalidate>取消</button></form>';
  let imgs=[...(o.img||[])];const ph=()=>{const h=d.querySelector('#ph');if(h)h.innerHTML=imgs.map((s,i)=>`<img src="${s}" style="width:30%" onclick="this.dispatchEvent(new CustomEvent('rm',{bubbles:true,detail:${i}}))">`).join('')+(imgs.length?'<br><small>點照片可移除（最多 3 張）</small>':'')};
  ph();d.onrm=0;d.addEventListener('rm',e=>{imgs.splice(e.detail,1);ph()});
  const pf=d.querySelector('#pf');if(pf)pf.onchange=async()=>{for(const f of pf.files){if(imgs.length>=3)break;try{const b=await createImageBitmap(f),k=Math.min(1,600/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;c.getContext('2d').drawImage(b,0,0,c.width,c.height);imgs.push(c.toDataURL('image/jpeg',.6))}catch{alert('無法讀取這張照片')}}pf.value='';ph()};
  d.querySelector('form').onsubmit=e=>{if(e.submitter.value!='x')put({...o,...Object.fromEntries(new FormData(e.target)),...(imgs.length||o.img?{img:imgs}:{})})};d.showModal()}
 const del=id=>confirm('確定刪除？')&&put({...items[id],del:1});
 const tog=id=>put({...items[id],done:!items[id].done});
+const nl=x=>esc(x).replace(/\r?\n/g,'<br>');
 const bar=(l,x)=>`<div class="bar">${l}<span></span>${x}</div>`;
 const ib=(o,e)=>`<span class="ibs"><button class="ib" aria-label="編輯" onclick="${e}">✏️</button><button class="ib" aria-label="刪除" onclick="del('${o.id}')">🗑️</button></span>`;
 const btns=o=>ib(o,`edit('${o.t}','${o.id}')`);
 const addB=t=>`<button onclick="edit('${t}')">＋ 新增</button>`;
 const check=o=>`<input type="checkbox" class="cb" aria-label="完成" ${o.done?'checked':''} onchange="tog('${o.id}')">`;
-const row=o=>`<div class="card ${o.done?'done':''}"><h3>${check(o)}${esc(o.name)}</h3>${o.hours?'🕒 '+esc(o.hours)+'<br>':''}${[o.addr,o.note].filter(Boolean).map(esc).join('<br>')}${pics(o)}${bar(link(o.url||gm(o.q||o.name+' '+(o.addr||'')),'📍 地圖'),btns(o))}</div>`;
-const todo=o=>`<div class="todo ${o.done?'done':''}">${check(o)}<div class="t"><div class="n">${esc(o.name)}</div>${o.note?`<div class="s">${esc(o.note)}</div>`:''}${pics(o)}</div>${btns(o)}</div>`;
+const row=o=>`<div class="card ${o.done?'done':''}"><h3>${check(o)}${esc(o.name)}</h3>${o.hours?'🕒 '+esc(o.hours)+'<br>':''}${[o.addr&&esc(o.addr),o.note&&nl(o.note)].filter(Boolean).join('<br>')}${pics(o)}${bar(link(o.url||gm(o.q||o.name+' '+(o.addr||'')),'📍 地圖'),btns(o))}</div>`;
+const todo=o=>`<div class="todo ${o.done?'done':''}">${check(o)}<div class="t"><div class="n">${esc(o.name)}</div>${o.note?`<div class="s">${nl(o.note)}</div>`:''}${pics(o)}</div>${btns(o)}</div>`;
 const simple=t=>addB(t)+list(t).map(row).join('');
 const places=t=>`<div id="map"></div><p><button onclick="locate()">📡 我的位置</button> ${addB(t)}<br><small>標記由 OpenStreetMap 依名稱定位，可能有偏差或找不到；可在編輯欄填座標修正。營業時間來源：Google 地圖（2026/12/21 查詢），年末年始請再確認。</small></p>`+list(t).map(row).join('');
 const pages=[['✈️ 航班住宿',()=>card('去程 12/24（四）','臺灣虎航 IT210　TPE → KIX<br>7:00 起飛，10:25 抵達<br>報到：第 1 航廈')+
 card('回程 12/27（日）','Jetstar 捷星 GK57　KIX → TPE<br>23:10 起飛，12/28 1:30 抵達<br>關西第 1 航廈 → 桃園第 1 航廈')+
 card('🏠 金庵 KINAN（Airbnb）',img(2)+'<br>大阪市西成区天下茶屋2丁目12-18<br>正面右邊數來第 4 棟，門口鑰匙盒密碼由房東提供<br>'+link('https://www.airbnb.com.tw/rooms/1741050479620896686','Airbnb 頁面')+link(gm('大阪市西成区天下茶屋2丁目12-18'),'📍 地圖'))+
 card('🧸 格局','1F：日式房間（臥室1，折疊雙人沙發床墊）、客廳、浴室、洗手間、廁所<br>2F：臥室2（2 張雙人床）、廁所<br>3F：臥室3（2 張雙人床）、臥室2（1 張雙人床）、淋浴間、廁所、洗手間、陽台')],
-['📅 行程',()=>`<div class="days">${D.map(d=>`<button class="${d==day?'on':''}" onclick="day='${d}';render()">${d}</button>`).join('')}</div>${addB('it')}`+list('it').filter(o=>o.day==day).sort((a,b)=>parseInt(a.time?.replace(':',''))-parseInt(b.time?.replace(':',''))).map(o=>card(`${esc(o.time)}　${esc(o.name)}`,`🚇 ${esc(o.way||'—')}　⏳ ${esc(o.stay||'—')}<br>🏠 ${esc(o.home||'—')}<br>${o.note?esc(o.note)+'<br>':''}${pics(o)}${bar(link(o.url,'🗺️ 路線'),btns(o))}`)).join('')],
+['📅 行程',()=>`<div class="days">${D.map(d=>`<button class="${d==day?'on':''}" onclick="day='${d}';render()">${d}</button>`).join('')}</div>${addB('it')}`+list('it').filter(o=>o.day==day).sort((a,b)=>parseInt(a.time?.replace(':',''))-parseInt(b.time?.replace(':',''))).map(o=>card(`${esc(o.time)}　${esc(o.name)}`,`🚇 ${esc(o.way||'—')}　⏳ ${esc(o.stay||'—')}<br>🏠 ${esc(o.home||'—')}<br>${o.note?nl(o.note)+'<br>':''}${pics(o)}${bar(link(o.url,'🗺️ 路線'),btns(o))}`)).join('')],
 ['🚇 交通',()=>card('關西機場 → Airbnb（電車備案）','南海機場線（往難波）→ 天下茶屋站下車 → 東出口（7-Eleven 前）步行約 5–7 分鐘'+img(1))+card('天下茶屋站 → 金庵 步行圖解',img(3))+card('接送車集合點（關西機場 T1 入境大廳）','北出口（T1N）：1F C 號門外<br>南出口（T1S）：1F D 號門外<br>上車前向司機確認預約人姓名與目的地<br>'+img(5))],
 ['🌤️ 天氣',()=>weatherPage()],
 ['💰 記帳',()=>acctPage()],
