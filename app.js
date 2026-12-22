@@ -6,10 +6,11 @@ const card=(h,b)=>`<div class="card"><h3>${h}</h3>${b}</div>`,img=n=>`<img loadi
 const D=['12/24','12/25','12/26','12/27','12/28'];
 const F={it:{day:'日期',time:'時間',name:'景點／事項',way:'交通方式',stay:'預計停留',home:'住宿',note:'備註',url:'連結'},
 ex:{date:'日期',name:'項目',cat:'分類（可自行輸入）',amt:'金額',cur:'幣別',who:'誰付款'},
-bag:{name:'物品',who:'負責人',note:'備註'},buy:{cat:'分類',name:'品項',note:'備註'},
+bag:{name:'物品',cat:'分類',who:'負責人',note:'備註'},buy:{cat:'分類',name:'品項',note:'備註'},
 food:{name:'名稱',hours:'營業時間',addr:'地址',q:'地圖搜尋字詞',url:'連結',pos:'座標（緯度,經度）',note:'備註'}};
 F.shop=F.spot=F.food;
 const OPT={who_bag:['共用','爸爸','媽媽','姐姐','漂亮寶貝','小狗先生'],day:D,cur:['JPY','TWD'],cat_ex:['餐飲','住宿','門票','伴手禮','交通'],cat_buy:['吃','用','喝','其他'],who:['爸爸','媽媽','姐姐','漂亮寶貝','小狗先生']};
+const BCATS=['證件錢財','衣物','盥洗保養','電子用品','藥品','其他'];OPT.cat_bag=BCATS;
 const seed=[];const add=(t,a)=>a.forEach((o,i)=>seed.push({id:t+'-s'+i,t,ts:0,...o}));
 const home='Airbnb 金庵';
 add('it',`0|1:00–4:00|彰化 → 桃園機場第一航廈（爸爸、媽媽、姐姐）|接送車|
@@ -47,11 +48,11 @@ pl('DAISO ②','','請開連結確認','','','https://maps.app.goo.gl/NPVAW4BV4R
 add('spot',[pl('今宮戎神社','今宮戎神社','9:00–17:00','浪速区恵美須西1丁目6-10','','https://maps.app.goo.gl/hcNhBKXz6TXZkNcZ6'),
 pl('大阪城（天守閣）','大阪城天守閣','9:00–18:00','中央区大阪城1-1','','https://maps.app.goo.gl/CPBUjBAo2X1vfX1b7'),
 pl('勝尾寺','勝尾寺','8:00–17:00（週六至 18:00）','箕面市粟生間谷2914-1','12/26 行程')]);
-add('bag',[{name:'護照'},{name:'手機安裝 USJ APP'},{name:'水壺或有蓋寶特瓶'}]);
+add('bag',[{name:'護照',cat:'證件錢財'},{name:'手機安裝 USJ APP',cat:'電子用品'},{name:'水壺或有蓋寶特瓶',cat:'其他'}]);
 const get=(k,d)=>{try{return JSON.parse(localStorage[k])}catch{return d}};
 const OLD='\u4f69\u7b60',mig=o=>{const t=JSON.stringify(o);return t.includes(OLD)?JSON.parse(t.split(OLD).join('漂亮寶貝')):o};
 let items=get('items',{});Object.keys(items).forEach(k=>items[k]=mig(items[k]));seed.forEach(s=>items[s.id]||=s);
-let tab=0,day=D[0],person='共用',map,busy,again;
+let tab=0,day=D[0],person='全部',map,busy,again;
 const list=t=>Object.values(items).filter(o=>o.t==t&&!o.del);
 const keep=()=>{try{localStorage.items=JSON.stringify(items)}catch{alert('此裝置無法儲存資料')}};
 function put(o){o.ts=Date.now();items[o.id]=o;keep();render();sync()}
@@ -61,9 +62,9 @@ async function sync(){const url=localStorage.api;if(!url){$('#st').textContent='
   if(!r.items)throw 0;let ch;r.items.map(mig).forEach(o=>{if(!items[o.id]||o.ts>items[o.id].ts){items[o.id]=o;ch=1}});
   keep();localStorage.last=t0-600000;$('#st').textContent='✅ 已同步';if(ch&&!$('dialog').open)render()}
  catch{$('#st').textContent='⚠️ 未同步'}busy=0;if(again){again=0;sync()}}
-function edit(t,id){const o=items[id]||{id:t+Date.now()+Math.random().toString(36).slice(2,6),t,day,date:new Date().toLocaleDateString('sv'),cur:'JPY',...(t=='bag'&&{who:person}),...(t=='buy'&&{cat:bcat})},d=$('dialog');
- d.innerHTML='<form method="dialog">'+Object.entries(F[t]).map(([k,l])=>{const op=OPT[k+'_'+t]||OPT[k],v=esc(o[k]);if(k=='who'&&t=='bag'&&!o.who)o.who='共用';
-  if(k=='day'||k=='cur'||(k=='cat'&&t=='buy')||(k=='who'&&t=='bag'))return`${l}<select name="${k}">${op.map(x=>`<option ${x==o[k]?'selected':''}>${x}</option>`).join('')}</select>`;
+function edit(t,id){const o=items[id]||{id:t+Date.now()+Math.random().toString(36).slice(2,6),t,day,date:new Date().toLocaleDateString('sv'),cur:'JPY',...(t=='bag'&&{who:person=='全部'?'共用':person,cat:'其他'}),...(t=='buy'&&{cat:bcat})},d=$('dialog');if(t=='bag'&&!BCATS.includes(o.cat))o.cat='其他';
+ d.innerHTML='<form method="dialog">'+Object.entries(F[t]).map(([k,l])=>{const op=OPT[k+'_'+t]||OPT[k],v=esc(o[k]);if(k=='who'&&t=='bag'&&!o.who)o.who='共用';if(k=='cat'&&t=='bag'&&!BCATS.includes(o.cat))o.cat='其他';
+  if(k=='day'||k=='cur'||(k=='cat'&&(t=='buy'||t=='bag'))||(k=='who'&&t=='bag'))return`${l}<select name="${k}">${op.map(x=>`<option ${x==o[k]?'selected':''}>${x}</option>`).join('')}</select>`;
   return`${l}<input name="${k}" value="${v}" ${k=='amt'?'type="number" step="any" required':k=='date'?'type="date"':k=='name'?'required':''} ${op?`list="l${k}"`:''}>${op?`<datalist id="l${k}">${op.map(x=>`<option>${x}`).join('')}</datalist>`:''}`}).join('')+''+(t=='it'||t=='buy'?'<div id="ph"></div><input type="file" id="pf" accept="image/*" multiple>':'')+'<button>儲存</button> <button value="x" formnovalidate>取消</button></form>';
  let imgs=[...(o.img||[])];const ph=()=>{const h=d.querySelector('#ph');if(h)h.innerHTML=imgs.map((s,i)=>`<img src="${s}" style="width:30%" onclick="this.dispatchEvent(new CustomEvent('rm',{bubbles:true,detail:${i}}))">`).join('')+(imgs.length?'<br><small>點照片可移除（最多 3 張）</small>':'')};
  ph();d.onrm=0;d.addEventListener('rm',e=>{imgs.splice(e.detail,1);ph()});
@@ -71,21 +72,31 @@ function edit(t,id){const o=items[id]||{id:t+Date.now()+Math.random().toString(3
  d.querySelector('form').onsubmit=e=>{if(e.submitter.value!='x')put({...o,...Object.fromEntries(new FormData(e.target)),...(imgs.length||o.img?{img:imgs}:{})})};d.showModal()}
 const del=id=>confirm('確定刪除？')&&put({...items[id],del:1});
 const tog=id=>put({...items[id],done:!items[id].done});
-const btns=o=>`<button onclick="edit('${o.t}','${o.id}')">✏️</button> <button onclick="del('${o.id}')">🗑️</button>`;
+const bar=(l,x)=>`<div class="bar">${l}<span></span>${x}</div>`;
+const ib=(o,e)=>`<span class="ibs"><button class="ib" aria-label="編輯" onclick="${e}">✏️</button><button class="ib" aria-label="刪除" onclick="del('${o.id}')">🗑️</button></span>`;
+const btns=o=>ib(o,`edit('${o.t}','${o.id}')`);
 const addB=t=>`<button onclick="edit('${t}')">＋ 新增</button>`;
-const check=o=>`<input type="checkbox" style="width:auto" ${o.done?'checked':''} onchange="tog('${o.id}')"> `;
-const row=o=>`<div class="card ${o.done?'done':''}"><h3>${o.t=='food'?'':check(o)}${o.cat?'['+esc(o.cat)+'] ':''}${esc(o.name)}</h3>${o.hours?'🕒 '+esc(o.hours)+'<br>':''}${[o.addr,o.who,o.note].filter(Boolean).map(esc).join('<br>')}<br>${pics(o)}${F[o.t]==F.food?link(o.url||gm(o.q||o.name+' '+(o.addr||'')),'📍 地圖'):''}${btns(o)}</div>`;
+const check=o=>`<input type="checkbox" class="cb" aria-label="完成" ${o.done?'checked':''} onchange="tog('${o.id}')">`;
+const row=o=>`<div class="card ${o.done?'done':''}"><h3>${check(o)}${esc(o.name)}</h3>${o.hours?'🕒 '+esc(o.hours)+'<br>':''}${[o.addr,o.note].filter(Boolean).map(esc).join('<br>')}${pics(o)}${bar(link(o.url||gm(o.q||o.name+' '+(o.addr||'')),'📍 地圖'),btns(o))}</div>`;
+const todo=o=>`<div class="todo ${o.done?'done':''}">${check(o)}<div class="t"><div class="n">${esc(o.name)}</div>${o.note?`<div class="s">${esc(o.note)}</div>`:''}${pics(o)}</div>${btns(o)}</div>`;
 const simple=t=>addB(t)+list(t).map(row).join('');
 const places=t=>`<div id="map"></div><p><button onclick="locate()">📡 我的位置</button> ${addB(t)}<br><small>標記由 OpenStreetMap 依名稱定位，可能有偏差或找不到；可在編輯欄填座標修正。營業時間來源：Google 地圖（2026/12/21 查詢），年末年始請再確認。</small></p>`+list(t).map(row).join('');
 const pages=[['✈️ 航班住宿',()=>card('去程 12/24（四）','臺灣虎航 IT210　TPE → KIX<br>7:00 起飛，10:25 抵達<br>報到：第 1 航廈')+
 card('回程 12/27（日）','Jetstar 捷星 GK57　KIX → TPE<br>23:10 起飛，12/28 1:30 抵達<br>關西第 1 航廈 → 桃園第 1 航廈')+
 card('🏠 金庵 KINAN（Airbnb）',img(2)+'<br>大阪市西成区天下茶屋2丁目12-18<br>正面右邊數來第 4 棟，門口鑰匙盒密碼由房東提供<br>'+link('https://www.airbnb.com.tw/rooms/1741050479620896686','Airbnb 頁面')+link(gm('大阪市西成区天下茶屋2丁目12-18'),'📍 地圖'))+
 card('🧸 格局','1F：日式房間（臥室1，折疊雙人沙發床墊）、客廳、浴室、洗手間、廁所<br>2F：臥室2（2 張雙人床）、廁所<br>3F：臥室3（2 張雙人床）、臥室2（1 張雙人床）、淋浴間、廁所、洗手間、陽台')],
-['📅 行程',()=>`<div class="days">${D.map(d=>`<button class="${d==day?'on':''}" onclick="day='${d}';render()">${d}</button>`).join('')}</div>${addB('it')}`+list('it').filter(o=>o.day==day).sort((a,b)=>parseInt(a.time?.replace(':',''))-parseInt(b.time?.replace(':',''))).map(o=>card(`${esc(o.time)}　${esc(o.name)}`,`🚇 ${esc(o.way||'—')}　⏳ ${esc(o.stay||'—')}<br>🏠 ${esc(o.home||'—')}<br>${o.note?esc(o.note)+'<br>':''}${pics(o)}${link(o.url,'🗺️ 路線')}${btns(o)}`)).join('')],
+['📅 行程',()=>`<div class="days">${D.map(d=>`<button class="${d==day?'on':''}" onclick="day='${d}';render()">${d}</button>`).join('')}</div>${addB('it')}`+list('it').filter(o=>o.day==day).sort((a,b)=>parseInt(a.time?.replace(':',''))-parseInt(b.time?.replace(':',''))).map(o=>card(`${esc(o.time)}　${esc(o.name)}`,`🚇 ${esc(o.way||'—')}　⏳ ${esc(o.stay||'—')}<br>🏠 ${esc(o.home||'—')}<br>${o.note?esc(o.note)+'<br>':''}${pics(o)}${bar(link(o.url,'🗺️ 路線'),btns(o))}`)).join('')],
 ['🚇 交通',()=>card('關西機場 → Airbnb（電車備案）','南海機場線（往難波）→ 天下茶屋站下車 → 東出口（7-Eleven 前）步行約 5–7 分鐘'+img(1))+card('天下茶屋站 → 金庵 步行圖解',img(3))+card('接送車集合點（關西機場 T1 入境大廳）','北出口（T1N）：1F C 號門外<br>南出口（T1S）：1F D 號門外<br>上車前向司機確認預約人姓名與目的地<br>'+img(5))],
+['🌤️ 天氣',()=>weatherPage()],
 ['💰 記帳',()=>acctPage()],
-['🧳 行李',()=>{const a=list('bag'),of=o=>o.who||'共用';
- return`<div class="days">${['共用',...OPT.who,...new Set(a.map(of).filter(w=>w!='共用'&&!OPT.who.includes(w)))].map(w=>{const m=a.filter(o=>of(o)==w);return`<button class="${w==person?'on':''}" data-w="${esc(w)}" onclick="person=this.dataset.w;render()">${esc(w)}${m.length?` ${m.filter(o=>o.done).length}/${m.length}`:''}</button>`}).join('')}</div>`+addB('bag')+a.filter(o=>of(o)==person).map(row).join('')}],['🍜 餐廳',()=>places('food'),'food'],['🛍️ 店家',()=>places('shop'),'shop'],['⛩️ 景點',()=>places('spot'),'spot'],
+['🧳 行李',()=>{const a=list('bag'),of=o=>o.who||'共用',bc=o=>BCATS.includes(o.cat)?o.cat:'其他',
+ chips=['全部','共用',...OPT.who,...new Set(a.map(of).filter(w=>w!='共用'&&!OPT.who.includes(w)))],
+ sel=w=>w=='全部'?a:a.filter(o=>of(o)==w),cur=sel(person),dn=cur.filter(o=>o.done).length,pct=cur.length?Math.round(dn/cur.length*100):0;
+ return`<div class="bar" style="margin:4px 0"><div><small style="letter-spacing:2px">PACK WITH LOVE</small><h2 style="margin:0">行李準備</h2></div>${addB('bag')}</div>`+
+ `<div class="prog"><div class="bar" style="margin:0;align-items:flex-end"><div><small>打包進度${person=='全部'?'':'・'+esc(person)}</small><div style="font-size:28px"><b>${dn}</b> / ${cur.length}</div></div><div style="font-size:28px">${pct}%</div></div><div class="pbar"><i style="width:${pct}%"></i></div></div>`+
+ `<div class="days">${chips.map(w=>{const n=sel(w);return`<button class="${w==person?'on':''}" data-w="${esc(w)}" onclick="person=this.dataset.w;render()">${esc(w)}${n.length?` ${n.filter(o=>o.done).length}/${n.length}`:''}</button>`}).join('')}</div>`+
+ (BCATS.map(c=>{const g=cur.filter(o=>bc(o)==c);return g.length?`<div class="card"><h3 class="bar" style="margin:0 0 2px"><span>${c}</span><small>${g.filter(o=>o.done).length}/${g.length}</small></h3>${g.map(todo).join('')}</div>`:''}).join('')||'<p>這裡還沒有物品，按右上角「＋ 新增」開始準備。</p>')}],
+['🍜 餐廳',()=>places('food'),'food'],['🛍️ 店家',()=>places('shop'),'shop'],['⛩️ 景點',()=>places('spot'),'spot'],
 ['🎁 購買清單',()=>buyPage()],
 ['👫 共編',()=>card('同步設定',`<input id="u" placeholder="Apps Script 網址" value="${esc(localStorage.api)}"><input id="k" placeholder="旅伴通關碼" value="${esc(localStorage.pass)}"><button onclick="localStorage.api=$('#u').value.trim();localStorage.pass=$('#k').value;sync()">儲存並同步</button>`)]];
 // ===== 記帳（拆帳）=====
@@ -101,7 +112,7 @@ add('ex',[
 {name:'住宿（5 人均分）',cat:'住宿',paid:{'漂亮寶貝':14480},share:sh5([2896,2896,2896,2896,2896])}
 ].map(o=>({...o,custom:1,cur:'TWD',date:'',amt:Object.values(o.share).reduce((a,b)=>a+b,0),twd:Object.values(o.share).reduce((a,b)=>a+b,0)})));
 add('pay',[['爸爸','姐姐',19863],['爸爸','漂亮寶貝',9294],['媽媽','漂亮寶貝',31414],['小狗先生','漂亮寶貝',23520]].map(([from,to,amt])=>({from,to,amt,date:'',note:'原拆帳表，已結清'})));
-seed.forEach(s=>items[s.id]||=s);keep();
+seed.forEach(s=>items[s.id]||=s);seed.forEach(s=>{const x=items[s.id];if(x&&s.t=='bag'&&!x.cat&&!x.ts)x.cat=s.cat});keep();
 const CATS=['食物','娛樂','購物','飛機','交通','住宿','其他'],COL=['#e58f9b','#f2b866','#a9d18e','#7fb7d9','#a58fd6','#7fcdc0','#c9b8ad'],CMAP={餐飲:'食物',機票:'飛機',門票:'娛樂',伴手禮:'購物'};
 const catOf=o=>{const c=CMAP[o.cat]||o.cat;return CATS.includes(c)?c:'其他'};
 function pie(vals){const tot=CATS.reduce((s,c)=>s+(vals[c]||0),0);if(!tot)return'<p>尚無資料</p>';let a=-Math.PI/2,sv='';
@@ -119,8 +130,8 @@ function plan(P){const dr=[],cr=[];for(const k in P){const b=P[k].bal;if(b<0)dr.
  while(dr.length&&cr.length){const t=Math.min(dr[0][1],cr[0][1]);out.push([dr[0][0],cr[0][0],t]);dr[0][1]-=t;cr[0][1]-=t;if(dr[0][1]<=0)dr.shift();if(cr[0][1]<=0)cr.shift()}return out}
 const stat=b=>b==0?'✅ 已結清':b>0?`應收 ${m(b)}`:`應付 ${m(-b)}`;
 const mp=o=>Object.entries(o).filter(([,v])=>v).map(([k,v])=>`${esc(k)} ${Math.round(v).toLocaleString()}`).join('・');
-const exBtns=o=>`<button onclick="editEx('${o.id}')">✏️</button> <button onclick="del('${o.id}')">🗑️</button>`;
-const payBtns=o=>`<button onclick="editPay('${o.id}')">✏️</button> <button onclick="del('${o.id}')">🗑️</button>`;
+const exBtns=o=>ib(o,`editEx('${o.id}')`);
+const payBtns=o=>ib(o,`editPay('${o.id}')`);
 const nid=t=>t+Date.now()+Math.random().toString(36).slice(2,6),today=()=>new Date().toLocaleDateString('sv');
 const sel=(n,a,v)=>`<select name="${n}">${a.map(x=>`<option ${x==v?'selected':''}>${esc(x)}</option>`).join('')}</select>`;
 function editEx(id){const o=items[id]||{id:nid('ex'),t:'ex',date:today(),cur:'JPY',rate:localStorage.rate||'',cat:'',name:'',amt:''},d=$('dialog'),pk=Object.keys(paidOf(o));
@@ -148,8 +159,8 @@ function acctPage(){const P=calc(),ex=list('ex').sort((x,y)=>(y.date||'').locale
  card('類別佔比',pie(ex.reduce((s,o)=>(s[catOf(o)]=(s[catOf(o)]||0)+twd(o),s),{})))+card('每人狀況',`<table style="width:100%;border-collapse:collapse;font-size:14px"><tr><th align=left>人<th align=right>墊付<th align=right>應負擔<th align=right>狀態</tr>${PPL.map(p=>`<tr style="border-top:1px dashed #e3bfc4"><td>${p}<td align=right>${Math.round(P[p].paid).toLocaleString()}<td align=right>${Math.round(P[p].share).toLocaleString()}<td align=right>${stat(P[p].bal)}</tr>`).join('')}</table>`)+
  card('待轉帳（已扣除還款紀錄）',done?'沒有待轉帳款項 🎉':pl.map(([a,b,n])=>`<div>${a} → ${b}：<b>${m(n)}</b> <button data-a="${a}" data-b="${b}" data-n="${n}" onclick="settle(this.dataset.a,this.dataset.b,+this.dataset.n)">已轉帳</button></div>`).join(''))+
  `<button onclick="editEx()">＋ 新增花費</button> <button onclick="editPay()">＋ 記錄還款</button>`+
- `<h3>花費明細</h3>`+(ex.map(o=>card(`${esc(o.name)}　${m(twd(o))}`,`${o.date?esc(o.date)+'・':''}${catOf(o)}${o.cur=='JPY'?`・¥${esc(o.amt)}`:''}<br>付款：${mp(paidOf(o))}<br>分攤：${mp(shareOf(o))}<br>${exBtns(o)}`)).join('')||'尚無資料')+
- `<h3>還款紀錄</h3>`+(list('pay').map(o=>card(`${esc(o.from)} → ${esc(o.to)}　${m(o.amt)}`,`${o.date?esc(o.date)+'・':''}${esc(o.note)}<br>${payBtns(o)}`)).join('')||'尚無紀錄');
+ `<h3>花費明細</h3>`+(ex.map(o=>card(`${esc(o.name)}　${m(twd(o))}`,`${o.date?esc(o.date)+'・':''}${catOf(o)}${o.cur=='JPY'?`・¥${esc(o.amt)}`:''}<br>付款：${mp(paidOf(o))}<br>分攤：${mp(shareOf(o))}${bar('',exBtns(o))}`)).join('')||'尚無資料')+
+ `<h3>還款紀錄</h3>`+(list('pay').map(o=>card(`${esc(o.from)} → ${esc(o.to)}　${m(o.amt)}`,`${o.date?esc(o.date)+'・':''}${esc(o.note)}${bar('',payBtns(o))}`)).join('')||'尚無紀錄');
  const p=acc,q=P[p],mine=ex.filter(o=>shareOf(o)[p]),cats={};mine.forEach(o=>cats[catOf(o)]=(cats[catOf(o)]||0)+shareOf(o)[p]);
  return tabs+card(`${p} 目前花費`,`<b style="font-size:22px">${m(q.share)}</b><br>實際墊付：${m(q.paid)}<br>${stat(q.bal)}`+'')+card('類別佔比',pie(cats))+
  (q.bal?card('待處理',plan(P).filter(([a,b])=>a==p||b==p).map(([a,b,n])=>`${a} → ${b}：<b>${m(n)}</b>`).join('<br>')):'')+
@@ -158,7 +169,32 @@ function acctPage(){const P=calc(),ex=list('ex').sort((x,y)=>(y.date||'').locale
 // ===== 購買清單 =====
 const BC=['吃','用','喝','其他'];let bcat='吃';
 const inB=(o,c)=>c=='其他'?!['吃','用','喝'].includes(o.cat):o.cat==c;
-function buyPage(){const a=list('buy');return `<div class="days">${BC.map(c=>{const n=a.filter(o=>inB(o,c));return`<button class="${c==bcat?'on':''}" onclick="bcat='${c}';render()">${c}${n.length?` ${n.filter(o=>o.done).length}/${n.length}`:''}</button>`}).join('')}</div>`+addB('buy')+(a.filter(o=>inB(o,bcat)).map(row).join('')||'<p>這一類尚無品項</p>')}
+function buyPage(){const a=list('buy');return `<div class="days">${BC.map(c=>{const n=a.filter(o=>inB(o,c));return`<button class="${c==bcat?'on':''}" onclick="bcat='${c}';render()">${c}${n.length?` ${n.filter(o=>o.done).length}/${n.length}`:''}</button>`}).join('')}</div>`+addB('buy')+((g=>g.length?`<div class="card">${g.map(todo).join('')}</div>`:'<p>這一類尚無品項</p>')(a.filter(o=>inB(o,bcat))))}
+
+// ===== 天氣 =====
+const WL=[['大阪市區・難波',34.6668,135.5020],['環球影城',34.6654,135.4323],['勝尾寺',34.8658,135.4911],['大阪城',34.6873,135.5259],['關西機場',34.4347,135.2440]];
+const TD=['2026-12-24','2026-12-25','2026-12-26','2026-12-27','2026-12-28'],WD='日一二三四五六';
+const WC=c=>c==0?['☀️','晴']:c<=1?['🌤️','大致晴朗']:c==2?['⛅','局部多雲']:c==3?['☁️','陰']:c<=48?['🌫️','霧']:c<=57?['🌦️','毛毛雨']:c<=67?['🌧️','下雨']:c<=77?['❄️','下雪']:c<=82?['🌦️','陣雨']:c<=86?['🌨️','陣雪']:['⛈️','雷雨'];
+let WX=get('wx',{}),wloc=0,wbusy={};
+const isWx=()=>pages[tab][0].includes('天氣');
+async function loadW(i){if(wbusy[i])return;wbusy[i]=1;const[,la,lo]=WL[i];
+ try{const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max&forecast_days=16&timezone=Asia%2FTokyo`);
+  if(!r.ok)throw 0;const d=await r.json();if(!d.current||!d.daily)throw 0;WX[i]={t:Date.now(),d};try{localStorage.wx=JSON.stringify(WX)}catch{}}
+ catch{if(WX[i]?.d){WX[i].stale=1;WX[i].fail=Date.now()}else WX[i]={err:1,fail:Date.now()}}
+ wbusy[i]=0;if(isWx()&&wloc==i&&!$('dialog').open)render()}
+function refreshW(){const w=WX[wloc];if(w?.d){w.t=0;w.fail=0}else delete WX[wloc];loadW(wloc);render()}
+const wtip=(hi,lo,pp,wind)=>[pp>=50?'☂️ 降雨機率高，記得帶傘':'',hi<10?'🧥 偏冷，建議厚外套＋圍巾手套':hi<15?'🧣 有點涼，洋蔥式穿搭':'',lo<=3?'🥶 早晚低溫，注意保暖':'',wind>=35?'💨 風大，注意防風':''].filter(Boolean).join('　');
+function weatherPage(){const w=WX[wloc],need=!w||(!w.err&&Date.now()-w.t>600000&&Date.now()-(w.fail||0)>60000);if(need)loadW(wloc);
+ const L=WL[wloc][0],tabs=`<div class="days">${WL.map((l,i)=>`<button class="${i==wloc?'on':''}" onclick="wloc=${i};render()">📍 ${l[0]}</button>`).join('')}</div>`,
+ head=`<div class="bar" style="margin:4px 0 0"><div><small style="letter-spacing:2px">TRIP WEATHER</small><h2 style="margin:0">旅途天氣</h2><small>行程地點的即時天氣與旅遊日期預報</small></div><button onclick="refreshW()">🔄 更新</button></div>`;
+ if(!w?.d)return head+tabs+card('📍 '+L,w?.err?'無法取得天氣資料，請確認網路後按右上角「更新」。':'正在取得天氣資料…');
+ const d=w.d,c=d.current,[e,t]=WC(c.weather_code),n=Math.round;
+ const now=`<div class="wxc"><div style="display:flex;justify-content:space-between;align-items:center"><div><div>📍 ${L}</div><b>目前天氣</b><div style="font-size:46px;line-height:1.1">${n(c.temperature_2m)}°C</div><div>${t}・體感 ${n(c.apparent_temperature)}°C</div></div><div style="font-size:64px">${e}</div></div><small>濕度 ${c.relative_humidity_2m}%・風速 ${n(c.wind_speed_10m)} km/h・降水 ${c.precipitation} mm</small></div>`;
+ const info=`<p><small>資料時間（日本）${esc(String(c.time).replace('T',' '))}・最後更新 ${new Date(w.t||Date.now()).toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'})}${w.stale?'・⚠️ 目前離線，顯示上次資料':'・開啟時每 10 分鐘自動更新'}</small></p>`;
+ const days=TD.map(dt=>{const i=d.daily.time.indexOf(dt),md=dt.slice(5).replace('-','/')+'（'+WD[new Date(dt+'T00:00').getDay()]+'）';
+  if(i<0)return card(md,'尚無該日預報');const [ee,tt]=WC(d.daily.weather_code[i]),hi=n(d.daily.temperature_2m_max[i]),lo=n(d.daily.temperature_2m_min[i]),pp=d.daily.precipitation_probability_max[i]??0,wd=n(d.daily.wind_speed_10m_max[i]);
+  return `<div class="card"><div class="bar" style="margin:0"><div><h3 style="margin:0">${md}</h3>${tt}・${lo}° ~ ${hi}°C<br>🌂 降雨機率 ${pp}%・降水 ${d.daily.precipitation_sum[i]} mm・最大風速 ${wd} km/h</div><div style="font-size:44px">${ee}</div></div>${wtip(hi,lo,pp,wd)?`<div style="margin-top:6px;font-size:14px">${wtip(hi,lo,pp,wd)}</div>`:''}</div>`}).join('');
+ return head+tabs+now+info+'<h3>旅行日期預報</h3><small>2026 年 12 月 24–28 日・日本時間</small>'+days+'<p><small>天氣資料：<a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a>。預報可能變動，出發前請再確認。</small></p>'}
 
 function render(){map?.remove();map=null;$('nav').innerHTML=pages.map((p,i)=>`<button class="${i==tab?'on':''}" onclick="tab=${i};render();scrollTo(0,0)">${p[0]}</button>`).join('');
  $('main').innerHTML=pages[tab][1]();if(pages[tab][2])draw(pages[tab][2])}
@@ -172,3 +208,26 @@ function draw(t){if(!window.L){$('#map').textContent='地圖需要網路';return
 function locate(){const m=map;if(!m)return;m.once('locationfound',e=>L.circleMarker(e.latlng,{color:'#2b6cb0',fillOpacity:1}).addTo(m).bindPopup('我在這裡').openPopup()).once('locationerror',()=>alert('無法取得位置，請允許定位權限')).locate({setView:true,maxZoom:15})}
 render();sync();setInterval(sync,20000);
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+
+// ===== 樣式、放大檢視、天氣自動更新 =====
+document.head.appendChild(Object.assign(document.createElement('style'),{textContent:`
+.bar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px}.bar>span:empty{flex:1}
+.ibs{white-space:nowrap;flex:none}.ib{border:0;background:transparent;font-size:18px;padding:4px 7px;border-radius:12px;line-height:1}
+.cb{-webkit-appearance:none;appearance:none;width:26px;height:26px;min-width:26px;margin:0 8px 0 0;padding:0;border:2px solid #c98f98;border-radius:9px;background:#fff;display:inline-grid;place-content:center;vertical-align:middle;flex:none}
+.cb:checked{background:#c98f98}.cb:checked::after{content:'✓';color:#fff;font-size:16px;line-height:1}
+.todo{display:flex;align-items:center;gap:6px;padding:8px 0;border-top:1px dashed #ecd0d4}.todo:first-of-type{border-top:0}
+.todo .cb{margin:0 4px 0 0}.todo .t{flex:1;min-width:0}.todo .n{font-size:16px}.todo .s{font-size:13px;opacity:.7}.todo.done .n{text-decoration:line-through;opacity:.5}
+.prog{background:linear-gradient(135deg,#f9dfe2,#f3cdd3);border-radius:22px;padding:14px 16px;margin:10px 0}.pbar{height:10px;border-radius:6px;background:#fff9;margin-top:10px;overflow:hidden}.pbar i{display:block;height:100%;background:#c98f98;border-radius:6px;transition:width .3s}
+.wxc{background:linear-gradient(135deg,#d9ecf8,#fde6e9);border-radius:22px;padding:16px;margin:10px 0}
+main img{cursor:zoom-in}#map img{cursor:auto}
+.lb{position:fixed;inset:0;z-index:99999;background:rgba(40,20,26,.94);display:flex;flex-direction:column}
+.lbx{position:absolute;top:calc(10px + env(safe-area-inset-top));right:12px;z-index:2;width:42px;height:42px;border-radius:50%;border:0;background:#fffd;font-size:18px;padding:0}
+.lbs{flex:1;min-height:0;overflow:auto;display:flex;touch-action:pan-x pan-y pinch-zoom}.lbs img{margin:auto;max-width:100%;max-height:100%;border-radius:0;cursor:zoom-in}
+.lb.z .lbs img{max-width:none;max-height:none;width:220%;cursor:zoom-out}.lbh{text-align:center;color:#fff9;font-size:12px;padding:6px}
+`}));
+document.addEventListener('click',e=>{const i=e.target.closest&&e.target.closest('main img');if(!i||i.closest('#map'))return;
+ const v=document.createElement('div');v.className='lb';v.innerHTML='<button class="lbx" aria-label="關閉">✕</button><div class="lbs"><img alt=""></div><div class="lbh">點圖片放大／縮小・點空白處或 ✕ 關閉</div>';v.querySelector('img').src=i.src;
+ const kd=ev=>{if(ev.key=='Escape')close()},close=()=>{v.remove();document.removeEventListener('keydown',kd)};document.addEventListener('keydown',kd);
+ v.onclick=ev=>{if(ev.target.closest('.lbs img'))v.classList.toggle('z');else close()};document.body.appendChild(v)});
+setInterval(()=>{if(!document.hidden&&isWx()&&!$('dialog').open){const w=WX[wloc];if(w?.d)w.t=0;else if(w?.err)delete WX[wloc];render()}},600000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&isWx()&&!$('dialog').open)render()});
