@@ -57,11 +57,15 @@ const list=t=>Object.values(items).filter(o=>o.t==t&&!o.del);
 const keep=()=>{try{localStorage.items=JSON.stringify(items)}catch{alert('此裝置無法儲存資料')}};
 function put(o){o.ts=Date.now();items[o.id]=o;keep();render();sync()}
 async function sync(){const url=localStorage.api;if(!url){$('#st').textContent='僅存本機';return}
- if(busy){again=1;return}busy=1;const last=+localStorage.last||0,t0=Date.now();
- try{const r=await(await fetch(url,{method:'POST',body:JSON.stringify({key:localStorage.pass||'',since:last,items:Object.values(items).filter(o=>o.ts>last)})})).json();
-  if(!r.items)throw 0;let ch;r.items.map(mig).forEach(o=>{if(!items[o.id]||o.ts>items[o.id].ts){items[o.id]=o;ch=1}});
-  keep();localStorage.last=t0-600000;$('#st').textContent='✅ 已同步';if(ch&&!$('dialog').open)render()}
- catch{$('#st').textContent='⚠️ 未同步'}busy=0;if(again){again=0;sync()}}
+ if(busy){again=1;return}busy=1;const sent=get('sent',{}),out=Object.values(items).filter(o=>o.ts&&o.ts>(sent[o.id]||0));
+ try{let r;try{const res=await fetch(url,{method:'POST',body:JSON.stringify({key:localStorage.pass||'',since:+localStorage.srv||0,items:out}),signal:AbortSignal.timeout?AbortSignal.timeout(90000):undefined});r=await res.json()}catch(e){throw e&&e.name=='SyntaxError'?'srv':'net'}
+  if(r.error=='key')throw'key';if(!r.items)throw'srv';
+  let ch;r.items.map(mig).forEach(o=>{if(!items[o.id]||o.ts>items[o.id].ts){items[o.id]=o;ch=1}sent[o.id]=Math.max(sent[o.id]||0,o.ts)});
+  out.forEach(o=>sent[o.id]=Math.max(sent[o.id]||0,o.ts));
+  try{localStorage.sent=JSON.stringify(sent);if(r.now)localStorage.srv=r.now-60000}catch{}keep();$('#st').textContent='✅ 已同步';if(ch&&!$('dialog').open)render()}
+ catch(e){$('#st').textContent='⚠️ '+(e=='key'?'通關碼不正確':e=='srv'?'伺服器回應異常，請確認 Code.gs 已部署新版本':'連線失敗，稍後自動重試')}busy=0;if(again){again=0;sync()}}
+const pending=()=>{const sent=get('sent',{});return Object.values(items).filter(o=>o.ts&&o.ts>(sent[o.id]||0)).length};
+function fullSync(){try{delete localStorage.sent;localStorage.srv=0}catch{}$('#st').textContent='同步中…';sync().then(()=>render())}
 function edit(t,id){const o=items[id]||{id:t+Date.now()+Math.random().toString(36).slice(2,6),t,day,date:new Date().toLocaleDateString('sv'),cur:'JPY',...(t=='bag'&&{who:person=='全部'?'共用':person,cat:'其他'}),...(t=='buy'&&{cat:bcat})},d=$('dialog');if(t=='bag'&&!BCATS.includes(o.cat))o.cat='其他';
  d.innerHTML='<form method="dialog">'+Object.entries(F[t]).map(([k,l])=>{const op=OPT[k+'_'+t]||OPT[k],v=esc(o[k]);if(k=='who'&&t=='bag'&&!o.who)o.who='共用';if(k=='cat'&&t=='bag'&&!BCATS.includes(o.cat))o.cat='其他';
   if(k=='day'||k=='cur'||(k=='cat'&&(t=='buy'||t=='bag'))||(k=='who'&&t=='bag'))return`${l}<select name="${k}">${op.map(x=>`<option ${x==o[k]?'selected':''}>${x}</option>`).join('')}</select>`;
@@ -98,7 +102,7 @@ card('🧸 格局','1F：日式房間（臥室1，折疊雙人沙發床墊）、
  (BCATS.map(c=>{const g=cur.filter(o=>bc(o)==c);return g.length?`<div class="card"><h3 class="bar" style="margin:0 0 2px"><span>${c}</span><small>${g.filter(o=>o.done).length}/${g.length}</small></h3>${g.map(todo).join('')}</div>`:''}).join('')||'<p>這裡還沒有物品，按右上角「＋ 新增」開始準備。</p>')}],
 ['🍜 餐廳',()=>places('food'),'food'],['🛍️ 店家',()=>places('shop'),'shop'],['⛩️ 景點',()=>places('spot'),'spot'],
 ['🎁 購買清單',()=>buyPage()],
-['👫 共編',()=>card('同步設定',`<input id="u" placeholder="Apps Script 網址" value="${esc(localStorage.api)}"><input id="k" placeholder="旅伴通關碼" value="${esc(localStorage.pass)}"><button onclick="localStorage.api=$('#u').value.trim();localStorage.pass=$('#k').value;sync()">儲存並同步</button>`)]];
+['👫 共編',()=>card('同步設定',`<input id="u" placeholder="Apps Script 網址" value="${esc(localStorage.api)}"><input id="k" placeholder="旅伴通關碼" value="${esc(localStorage.pass)}"><button onclick="localStorage.api=$('#u').value.trim();localStorage.pass=$('#k').value;sync()">儲存並同步</button>`)+card('同步狀態',`目前狀態：${$('#st').textContent||'—'}<br>本機資料 ${Object.values(items).filter(o=>o.ts).length} 筆，尚未上傳 ${pending()} 筆<br><small>每位旅伴都要填相同的網址與通關碼。新增的項目沒出現在別人手機時，請兩邊都按下面的按鈕。</small><br><button onclick="fullSync()">🔄 重新完整同步</button>`)]];
 // ===== 記帳（拆帳）=====
 const PPL=OPT.who,m=n=>'NT$ '+Math.round(n).toLocaleString();
 const sh5=a=>Object.fromEntries(a.map((v,i)=>[PPL[i],v]));
@@ -206,7 +210,7 @@ function draw(t){if(!window.L){$('#map').textContent='地圖需要網路';return
   chain=chain.then(async()=>{if(map!==m)return;const r=await(await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=jp&q='+encodeURIComponent(q))).json();
    if(r[0]){geo[q]=[+r[0].lat,+r[0].lon];localStorage.geo=JSON.stringify(geo);pin(geo[q],o.name)}await new Promise(f=>setTimeout(f,1100))}).catch(()=>{})})}
 function locate(){const m=map;if(!m)return;m.once('locationfound',e=>L.circleMarker(e.latlng,{color:'#2b6cb0',fillOpacity:1}).addTo(m).bindPopup('我在這裡').openPopup()).once('locationerror',()=>alert('無法取得位置，請允許定位權限')).locate({setView:true,maxZoom:15})}
-render();sync();setInterval(sync,20000);
+render();sync();setInterval(()=>{if(!document.hidden)sync()},30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 
 // ===== 樣式、放大檢視、天氣自動更新 =====
