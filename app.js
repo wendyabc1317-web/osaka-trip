@@ -54,13 +54,24 @@ const OLD='\u4f69\u7b60',mig=o=>{const t=JSON.stringify(o);return t.includes(OLD
 let items=get('items',{});Object.keys(items).forEach(k=>items[k]=mig(items[k]));seed.forEach(s=>items[s.id]||=s);
 let tab=0,day=D[0],person='全部',map,busy,again;
 const list=t=>Object.values(items).filter(o=>o.t==t&&!o.del);
-const keep=()=>{try{localStorage.items=JSON.stringify(items)}catch{alert('此裝置無法儲存資料')}};
+let idb=null,idbTs={},imgOK=false;
+function keep(){const out={};for(const k in items){const o=items[k];out[k]=(idb&&o.img&&o.img.length&&idbTs[o.id]===o.ts)?{...o,img:undefined,nimg:o.img.length}:o}
+ try{localStorage.items=JSON.stringify(out)}catch{alert('此裝置無法儲存資料，請刪除一些照片或舊項目')}
+ if(idb)setTimeout(flushImg,0)}
+function flushImg(){if(!idb)return;const w=Object.values(items).filter(o=>o.img&&o.img.length&&idbTs[o.id]!==o.ts),rm=Object.keys(idbTs).filter(id=>!(items[id]&&items[id].img&&items[id].img.length));if(!w.length&&!rm.length)return;
+ try{const tx=idb.transaction('imgs','readwrite'),st=tx.objectStore('imgs');w.forEach(o=>st.put({id:o.id,ts:o.ts,img:o.img}));rm.forEach(id=>st.delete(id));
+  tx.oncomplete=()=>{w.forEach(o=>idbTs[o.id]=o.ts);rm.forEach(id=>delete idbTs[id]);keep()}}catch{}}
+const imgReady=(async()=>{try{idb=await new Promise(res=>{try{const q=indexedDB.open('osaka',1);q.onupgradeneeded=()=>q.result.createObjectStore('imgs',{keyPath:'id'});q.onsuccess=()=>res(q.result);q.onerror=q.onblocked=()=>res(null)}catch{res(null)}});
+ if(idb){const recs=await new Promise((res,rej)=>{const q=idb.transaction('imgs').objectStore('imgs').getAll();q.onsuccess=()=>res(q.result);q.onerror=rej});
+  recs.forEach(x=>{const o=items[x.id];if(!o||o.ts!==x.ts)return;if(!(o.img&&o.img.length)&&o.nimg)o.img=x.img;if(o.img&&o.img.length)idbTs[x.id]=x.ts})}}catch{idb=null}
+ const miss=Object.values(items).some(o=>o.nimg&&!(o.img&&o.img.length));Object.values(items).forEach(o=>{delete o.nimg});
+ if(miss){try{localStorage.srv=0}catch{}}keep()})();
 function put(o){o.ts=Date.now();items[o.id]=o;keep();render();sync()}
-async function sync(){const url=localStorage.api;if(!url){$('#st').textContent='僅存本機';return}
+async function sync(){const url=localStorage.api;if(!url){$('#st').textContent='僅存本機';return}if(!imgOK)return;
  if(busy){again=1;return}busy=1;const sent=get('sent',{}),out=Object.values(items).filter(o=>o.ts&&o.ts>(sent[o.id]||0));
  try{let r;try{const res=await fetch(url,{method:'POST',body:JSON.stringify({key:localStorage.pass||'',since:+localStorage.srv||0,items:out}),signal:AbortSignal.timeout?AbortSignal.timeout(90000):undefined});r=await res.json()}catch(e){throw e&&e.name=='SyntaxError'?'srv':'net'}
   if(r.error=='key')throw'key';if(!r.items)throw'srv';
-  let ch;r.items.map(mig).forEach(o=>{if(!items[o.id]||o.ts>items[o.id].ts){items[o.id]=o;ch=1}sent[o.id]=Math.max(sent[o.id]||0,o.ts)});
+  let ch;r.items.map(mig).forEach(o=>{if(!items[o.id]||o.ts>items[o.id].ts||(o.ts==items[o.id].ts&&o.img&&o.img.length&&!(items[o.id].img&&items[o.id].img.length))){items[o.id]=o;ch=1}sent[o.id]=Math.max(sent[o.id]||0,o.ts)});
   out.forEach(o=>sent[o.id]=Math.max(sent[o.id]||0,o.ts));
   try{localStorage.sent=JSON.stringify(sent);if(r.now)localStorage.srv=r.now-60000}catch{}keep();$('#st').textContent='✅ 已同步';if(ch&&!$('dialog').open)render()}
  catch(e){$('#st').textContent='⚠️ '+(e=='key'?'通關碼不正確':e=='srv'?'伺服器回應異常，請確認 Code.gs 已部署新版本':'連線失敗，稍後自動重試')}busy=0;if(again){again=0;sync()}}
@@ -74,7 +85,7 @@ function edit(t,id){const o=items[id]||{id:t+Date.now()+Math.random().toString(3
  ph();d.onrm=0;d.addEventListener('rm',e=>{imgs.splice(e.detail,1);ph()});
  const pf=d.querySelector('#pf');if(pf)pf.onchange=async()=>{for(const f of pf.files){if(imgs.length>=MAXP){alert('最多 '+MAXP+' 張照片');break}try{const b=await createImageBitmap(f),k=Math.min(1,PX/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;c.getContext('2d').drawImage(b,0,0,c.width,c.height);imgs.push(c.toDataURL('image/jpeg',t=='doc'?.65:.6))}catch{alert('無法讀取這張照片')}}pf.value='';ph()};
  d.querySelector('form').onsubmit=e=>{if(e.submitter.value!='x')put({...o,...Object.fromEntries(new FormData(e.target)),...(imgs.length||o.img?{img:imgs}:{})})};d.showModal()}
-const del=id=>confirm('確定刪除？')&&put({...items[id],del:1});
+const del=id=>confirm('確定刪除？')&&put({...items[id],del:1,img:[]});
 const tog=id=>put({...items[id],done:!items[id].done});
 const nl=x=>esc(x).replace(/\r?\n/g,'<br>');
 const bar=(l,x)=>`<div class="bar">${l}<span></span>${x}</div>`;
@@ -104,7 +115,7 @@ card('🧸 格局','1F：日式房間（臥室1，折疊雙人沙發床墊）、
 ['🍜 餐廳',()=>places('food'),'food'],['🛍️ 店家',()=>places('shop'),'shop'],['⛩️ 景點',()=>places('spot'),'spot'],
 ['🎁 購買清單',()=>buyPage()],
 ['📄 文件',()=>addB('doc')+(list('doc').map(o=>card(esc(o.name),`${o.note?nl(o.note)+'<br>':''}${pics(o)}${bar('',btns(o))}`)).join('')||'<p>可以放護照、訂位、電子票券等資料，按「＋ 新增」加入名稱、照片和備註。</p>')],
-['👫 共編',()=>card('同步設定',`<input id="u" placeholder="Apps Script 網址" value="${esc(localStorage.api)}"><input id="k" placeholder="旅伴通關碼" value="${esc(localStorage.pass)}"><button onclick="localStorage.api=$('#u').value.trim();localStorage.pass=$('#k').value;sync()">儲存並同步</button>`)+card('同步狀態',`目前狀態：${$('#st').textContent||'—'}<br>本機資料 ${Object.values(items).filter(o=>o.ts).length} 筆，尚未上傳 ${pending()} 筆<br>儲存空間約 ${(JSON.stringify(items).length/1e6).toFixed(1)} MB（瀏覽器上限約 5 MB，照片多時請留意）<br><small>每位旅伴都要填相同的網址與通關碼。新增的項目沒出現在別人手機時，請兩邊都按下面的按鈕。</small><br><button onclick="fullSync()">🔄 重新完整同步</button>`)]];
+['👫 共編',()=>card('同步設定',`<input id="u" placeholder="Apps Script 網址" value="${esc(localStorage.api)}"><input id="k" placeholder="旅伴通關碼" value="${esc(localStorage.pass)}"><button onclick="localStorage.api=$('#u').value.trim();localStorage.pass=$('#k').value;sync()">儲存並同步</button>`)+card('同步狀態',`目前狀態：${$('#st').textContent||'—'}<br>本機資料 ${Object.values(items).filter(o=>o.ts).length} 筆，尚未上傳 ${pending()} 筆<br>文字資料約 ${(Object.keys(localStorage).reduce((t,k)=>t+k.length+String(localStorage[k]).length,0)/1e6).toFixed(2)} MB（上限約 5 MB）・照片 ${Object.values(items).reduce((t,o)=>t+(o.img||[]).length,0)} 張約 ${(Object.values(items).reduce((t,o)=>t+(o.img||[]).reduce((u,x)=>u+x.length,0),0)/1e6).toFixed(1)} MB${idb?'（存在大容量區，不受 5 MB 限制）':'（⚠️ 此瀏覽器無法使用大容量區，照片仍受 5 MB 限制）'}<br><small>每位旅伴都要填相同的網址與通關碼。新增的項目沒出現在別人手機時，請兩邊都按下面的按鈕。</small><br><button onclick="fullSync()">🔄 重新完整同步</button>`)]];
 // ===== 記帳（拆帳）=====
 const PPL=OPT.who,m=n=>'NT$ '+Math.round(n).toLocaleString();
 const sh5=a=>Object.fromEntries(a.map((v,i)=>[PPL[i],v]));
@@ -212,7 +223,7 @@ function draw(t){if(!window.L){$('#map').textContent='地圖需要網路';return
   chain=chain.then(async()=>{if(map!==m)return;const r=await(await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=jp&q='+encodeURIComponent(q))).json();
    if(r[0]){geo[q]=[+r[0].lat,+r[0].lon];localStorage.geo=JSON.stringify(geo);pin(geo[q],o.name)}await new Promise(f=>setTimeout(f,1100))}).catch(()=>{})})}
 function locate(){const m=map;if(!m)return;m.once('locationfound',e=>L.circleMarker(e.latlng,{color:'#2b6cb0',fillOpacity:1}).addTo(m).bindPopup('我在這裡').openPopup()).once('locationerror',()=>alert('無法取得位置，請允許定位權限')).locate({setView:true,maxZoom:15})}
-render();sync();setInterval(()=>{if(!document.hidden)sync()},30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
+render();Promise.race([imgReady,new Promise(r=>setTimeout(r,4000))]).then(()=>{imgOK=true;render();sync()});setInterval(()=>{if(!document.hidden)sync()},30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 
 // ===== 樣式、放大檢視、天氣自動更新 =====
