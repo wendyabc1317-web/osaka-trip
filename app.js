@@ -93,10 +93,14 @@ const ib=(o,e)=>`<span class="ibs"><button class="ib" aria-label="編輯" onclic
 const btns=o=>ib(o,`edit('${o.t}','${o.id}')`);
 const addB=t=>`<button onclick="edit('${t}')">＋ 新增</button>`;
 const check=o=>`<input type="checkbox" class="cb" aria-label="完成" ${o.done?'checked':''} onchange="tog('${o.id}')">`;
-const row=o=>`<div class="card ${o.done?'done':''}"><h3>${check(o)}${esc(o.name)}</h3>${o.hours?'🕒 '+esc(o.hours)+'<br>':''}${[o.addr&&esc(o.addr),o.note&&nl(o.note)].filter(Boolean).join('<br>')}${pics(o)}${bar(link(o.url||gm(o.q||o.name+' '+(o.addr||'')),'📍 地圖'),btns(o))}</div>`;
+const row=o=>`<div class="card ${o.done?'done':''}"><h3>${check(o)}${esc(o.name)}</h3>${o.hours?'🕒 '+esc(o.hours)+'<br>':''}${[o.addr&&esc(o.addr),o.note&&nl(o.note)].filter(Boolean).join('<br>')}${pics(o)}${bar((hasQ(o)?`<button onclick="showOn('${o.id}')">🔎 看地圖</button> `:'')+link(o.url||gm(pq(o)),'📍 開啟'),btns(o))}</div>`;
 const todo=o=>{const nc=o.t=='buy'&&o.cat=='避雷';return`<div class="todo ${o.done&&!nc?'done':''}">${nc?'':check(o)}<div class="t"><div class="n">${esc(o.name)}</div>${o.note?`<div class="s">${nl(o.note)}</div>`:''}${pics(o)}</div>${btns(o)}</div>`};
 const simple=t=>addB(t)+list(t).map(row).join('');
-const places=t=>`<div id="map"></div><p><button onclick="locate()">📡 我的位置</button> ${addB(t)}<br><small>標記由 OpenStreetMap 依名稱定位，可能有偏差或找不到；可在編輯欄填座標修正。營業時間來源：Google 地圖（2026/12/21 查詢），年末年始請再確認。</small></p>`+list(t).map(row).join('');
+const PL={food:'餐廳',shop:'店家',spot:'景點'},GQ0='大阪市中央区難波';let gq={};
+const pq=o=>/^\s*-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?\s*$/.test(o.pos||'')?o.pos.replace(/\s/g,''):(o.q||((o.name||'')+' '+(o.addr||'')).trim());
+const hasQ=o=>!!(o.pos||o.q||o.addr);
+const gsrc=(q,z)=>'https://www.google.com/maps?output=embed&hl=zh-TW&q='+encodeURIComponent(q)+(z?'&z='+z:'');
+const places=t=>`<iframe id="gm" title="Google 地圖" loading="lazy" allowfullscreen referrerpolicy="no-referrer-when-downgrade" src="${gsrc(gq[t]||GQ0)}" style="width:100%;height:300px;border:0;border-radius:22px;background:#eee"></iframe><p><button onclick="locate()">📡 我的位置</button> <button onclick="showList('${t}')">📋 ${PL[t]}清單</button> ${addB(t)}<br><small>地圖由 Google 地圖提供，需要網路。點項目的「🔎 看地圖」會在上方定位。營業時間來源 Google 地圖（2026/12/21 查詢），年末年始請再確認。</small></p>`+list(t).map(row).join('');
 const pages=[['✈️ 航班住宿',()=>card('去程 12/24（四）','臺灣虎航 IT210　TPE → KIX<br>7:00 起飛，10:25 抵達<br>報到：第 1 航廈')+
 card('回程 12/27（日）','Jetstar 捷星 GK57　KIX → TPE<br>23:10 起飛，12/28 1:30 抵達<br>關西第 1 航廈 → 桃園第 1 航廈')+
 card('🏠 金庵 KINAN（Airbnb）',img(2)+'<br>大阪市西成区天下茶屋2丁目12-18<br>正面右邊數來第 4 棟，門口鑰匙盒密碼由房東提供<br>'+link('https://www.airbnb.com.tw/rooms/1741050479620896686','Airbnb 頁面')+link(gm('大阪市西成区天下茶屋2丁目12-18'),'📍 地圖'))+
@@ -214,15 +218,14 @@ function weatherPage(){const w=WX[wloc],need=!w||(!w.err&&Date.now()-w.t>600000&
  return head+tabs+now+info+'<h3>旅行日期預報</h3><small>2026 年 12 月 24–28 日・日本時間</small>'+days+'<p><small>天氣資料：<a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a>。預報可能變動，出發前請再確認。</small></p>'}
 
 function render(){map?.remove();map=null;$('nav').innerHTML=pages.map((p,i)=>`<button class="${i==tab?'on':''}" onclick="tab=${i};render();scrollTo(0,0)">${p[0]}</button>`).join('');
- $('main').innerHTML=pages[tab][1]();if(pages[tab][2])draw(pages[tab][2])}
-const geo=get('geo',{});let chain=Promise.resolve();
-function draw(t){if(!window.L){$('#map').textContent='地圖需要網路';return}
- const m=map=L.map('map').setView([34.664,135.502],13);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(m);
- const pin=(p,n)=>map===m&&L.circleMarker(p,{color:'#b5525f',radius:8}).addTo(m).bindPopup(esc(n));
- list(t).forEach(o=>{if(o.pos)return pin(o.pos.split(',').map(Number),o.name);const q=o.q||o.addr;if(!q)return;if(geo[q])return pin(geo[q],o.name);
-  chain=chain.then(async()=>{if(map!==m)return;const r=await(await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=jp&q='+encodeURIComponent(q))).json();
-   if(r[0]){geo[q]=[+r[0].lat,+r[0].lon];localStorage.geo=JSON.stringify(geo);pin(geo[q],o.name)}await new Promise(f=>setTimeout(f,1100))}).catch(()=>{})})}
-function locate(){const m=map;if(!m)return;m.once('locationfound',e=>L.circleMarker(e.latlng,{color:'#2b6cb0',fillOpacity:1}).addTo(m).bindPopup('我在這裡').openPopup()).once('locationerror',()=>alert('無法取得位置，請允許定位權限')).locate({setView:true,maxZoom:15})}
+ $('main').innerHTML=pages[tab][1]()}
+function showOn(id){const o=items[id];if(!o)return;gq[o.t]=pq(o);const f=$('#gm');if(f)f.src=gsrc(gq[o.t]);scrollTo({top:0,behavior:'smooth'})}
+function locate(){const t=pages[tab][2];if(!navigator.geolocation){alert('此裝置不支援定位');return}
+ navigator.geolocation.getCurrentPosition(x=>{const q=x.coords.latitude+','+x.coords.longitude;gq[t]=q;const f=$('#gm');if(f)f.src=gsrc(q,16);scrollTo({top:0,behavior:'smooth'})},()=>alert('無法取得位置，請允許定位權限'),{enableHighAccuracy:true,timeout:15000})}
+function showList(t){const a=list(t),d=$('dialog'),n=PL[t],route='https://www.google.com/maps/dir/'+a.filter(hasQ).slice(0,10).map(o=>encodeURIComponent(pq(o))).join('/');
+ d.innerHTML=`<form method="dialog"><h3 style="margin:0 0 4px">📋 ${n}清單</h3><small>共 ${a.length} 筆，所有旅伴共用；新增或刪除項目後，這份清單會自動更新。</small><div style="max-height:42vh;overflow:auto;margin:8px 0">${a.map((o,i)=>`<div class="bar" style="border-top:1px dashed #ecd0d4;padding:6px 0"><span>${i+1}. ${esc(o.name)}${o.addr?`<br><small>${esc(o.addr)}</small>`:''}</span><span style="white-space:nowrap">${link(o.url||gm(pq(o)),'📍')}</span></div>`).join('')||'還沒有項目'}</div>${a.some(hasQ)?link(route,'🗺️ 在 Google 地圖看全部（最多 10 個）'):''}<button type="button" onclick="exportCsv('${t}')">⬇️ 匯出 CSV</button><p><small>點 📍 會開啟 Google 地圖，按「儲存」就能加進你自己的 Google 地圖清單。匯出的 CSV 可匯入 Google My Maps（mymaps.google.com → 建立新地圖 → 匯入），分享給旅伴就是一張共用地圖；之後新增的項目需要再匯出一次。Google 沒有開放程式自動寫入「已儲存清單」，所以這個步驟無法自動完成。</small></p><button>關閉</button></form>`;d.showModal()}
+function exportCsv(t){const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"',a=list(t),rows=[['名稱','地址','營業時間','備註','連結'],...a.map(o=>[o.name,o.addr||o.q||o.name,o.hours,o.note,o.url||gm(pq(o))])],
+ u=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'})),x=document.createElement('a');x.href=u;x.download=PL[t]+'清單.csv';document.body.appendChild(x);x.click();x.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}
 render();Promise.race([imgReady,new Promise(r=>setTimeout(r,4000))]).then(()=>{imgOK=true;render();sync()});setInterval(()=>{if(!document.hidden)sync()},30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 
