@@ -93,14 +93,14 @@ const ib=(o,e)=>`<span class="ibs"><button class="ib" aria-label="編輯" onclic
 const btns=o=>ib(o,`edit('${o.t}','${o.id}')`);
 const addB=t=>`<button onclick="edit('${t}')">＋ 新增</button>`;
 const check=o=>`<input type="checkbox" class="cb" aria-label="完成" ${o.done?'checked':''} onchange="tog('${o.id}')">`;
-const row=o=>`<div class="card ${o.done?'done':''}"><h3>${check(o)}${esc(o.name)}</h3>${o.hours?'🕒 '+esc(o.hours)+'<br>':''}${[o.addr&&esc(o.addr),o.note&&nl(o.note)].filter(Boolean).join('<br>')}${pics(o)}${bar((hasQ(o)?`<button onclick="showOn('${o.id}')">🔎 看地圖</button> `:'')+link(o.url||gm(pq(o)),'📍 開啟'),btns(o))}</div>`;
+const row=o=>`<div class="card ${o.done?'done':''}"><h3>${check(o)}${esc(o.name)}</h3>${o.hours?'🕒 '+esc(o.hours)+'<br>':''}${[o.addr&&esc(o.addr),o.note&&nl(o.note)].filter(Boolean).join('<br>')}${pics(o)}${bar((o.name?`<button onclick="showOn('${o.id}')">🔎 看地圖</button> `:'')+link(o.url||gm(pq(o)),'📍 開啟'),btns(o))}</div>`;
 const todo=o=>{const nc=o.t=='buy'&&o.cat=='避雷';return`<div class="todo ${o.done&&!nc?'done':''}">${nc?'':check(o)}<div class="t"><div class="n">${esc(o.name)}</div>${o.note?`<div class="s">${nl(o.note)}</div>`:''}${pics(o)}</div>${btns(o)}</div>`};
 const simple=t=>addB(t)+list(t).map(row).join('');
 const PL={food:'餐廳',shop:'店家',spot:'景點'},GQ0='大阪市中央区難波';let gq={};
-const pq=o=>/^\s*-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?\s*$/.test(o.pos||'')?o.pos.replace(/\s/g,''):(o.q||((o.name||'')+' '+(o.addr||'')).trim());
+const pq=o=>/^\s*-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?\s*$/.test(o.pos||'')?o.pos.replace(/\s/g,''):(o.q||(o.addr?((o.name||'')+' '+o.addr).trim():(o.name||'').replace(/[①-⑩]/g,'').trim()+' 大阪'));
 const hasQ=o=>!!(o.pos||o.q||o.addr);
 const gsrc=(q,z)=>'https://www.google.com/maps?output=embed&hl=zh-TW&q='+encodeURIComponent(q)+(z?'&z='+z:'');
-const places=t=>`<iframe id="gm" title="Google 地圖" loading="lazy" allowfullscreen referrerpolicy="no-referrer-when-downgrade" src="${gsrc(gq[t]||GQ0)}" style="width:100%;height:300px;border:0;border-radius:22px;background:#eee"></iframe><p><button onclick="locate()">📡 我的位置</button> <button onclick="showList('${t}')">📋 ${PL[t]}清單</button> ${addB(t)}<br><small>地圖由 Google 地圖提供，需要網路。點項目的「🔎 看地圖」會在上方定位。營業時間來源 Google 地圖（2026/12/21 查詢），年末年始請再確認。</small></p>`+list(t).map(row).join('');
+const places=t=>(gKey()&&!gmBad?`<div id="gmslot"></div><p class="bar" style="justify-content:flex-start;gap:12px;margin:4px 0;font-size:13px"><span>🍜 餐廳</span><span>🛍️ 店家</span><span>⛩️ 景點</span></p>`:`<iframe id="gm" title="Google 地圖" loading="lazy" allowfullscreen referrerpolicy="no-referrer-when-downgrade" src="${gsrc(gq[t]||GQ0)}" style="width:100%;height:300px;border:0;border-radius:22px;background:#eee"></iframe>`)+`${gKey()&&gmBad?`<p><small>⚠️ Google 地圖金鑰無法使用（${gmBad=='auth'?'驗證失敗':'載入失敗'}），暫時改用基本地圖。請到「共編」分頁檢查金鑰設定。</small></p>`:''}<p><button onclick="locate()">📡 我的位置</button> <button onclick="showList('${t}')">📋 ${PL[t]}清單</button> ${addB(t)}<br><small>地圖由 Google 地圖提供，需要網路。${gKey()&&!gmBad?'所有項目的圖釘會自動標在地圖上。':''}點項目的「🔎 看地圖」會在上方定位。營業時間來源 Google 地圖（2026/12/21 查詢），年末年始請再確認。</small></p>`+list(t).map(row).join('');
 const pages=[['✈️ 航班住宿',()=>card('去程 12/24（四）','臺灣虎航 IT210　TPE → KIX<br>7:00 起飛，10:25 抵達<br>報到：第 1 航廈')+
 card('回程 12/27（日）','Jetstar 捷星 GK57　KIX → TPE<br>23:10 起飛，12/28 1:30 抵達<br>關西第 1 航廈 → 桃園第 1 航廈')+
 card('🏠 金庵 KINAN（Airbnb）',img(2)+'<br>大阪市西成区天下茶屋2丁目12-18<br>正面右邊數來第 4 棟，門口鑰匙盒密碼由房東提供<br>'+link('https://www.airbnb.com.tw/rooms/1741050479620896686','Airbnb 頁面')+link(gm('大阪市西成区天下茶屋2丁目12-18'),'📍 地圖'))+
@@ -119,7 +119,7 @@ card('🧸 格局','1F：日式房間（臥室1，折疊雙人沙發床墊）、
 ['🍜 餐廳',()=>places('food'),'food'],['🛍️ 店家',()=>places('shop'),'shop'],['⛩️ 景點',()=>places('spot'),'spot'],
 ['🎁 購買清單',()=>buyPage()],
 ['📄 文件',()=>addB('doc')+(list('doc').map(o=>card(esc(o.name),`${o.note?nl(o.note)+'<br>':''}${pics(o)}${bar('',btns(o))}`)).join('')||'<p>可以放護照、訂位、電子票券等資料，按「＋ 新增」加入名稱、照片和備註。</p>')],
-['👫 共編',()=>card('同步設定',`<input id="u" placeholder="Apps Script 網址" value="${esc(localStorage.api)}"><input id="k" placeholder="旅伴通關碼" value="${esc(localStorage.pass)}"><button onclick="localStorage.api=$('#u').value.trim();localStorage.pass=$('#k').value;sync()">儲存並同步</button>`)+card('同步狀態',`目前狀態：${$('#st').textContent||'—'}<br>本機資料 ${Object.values(items).filter(o=>o.ts).length} 筆，尚未上傳 ${pending()} 筆<br>文字資料約 ${(Object.keys(localStorage).reduce((t,k)=>t+k.length+String(localStorage[k]).length,0)/1e6).toFixed(2)} MB（上限約 5 MB）・照片 ${Object.values(items).reduce((t,o)=>t+(o.img||[]).length,0)} 張約 ${(Object.values(items).reduce((t,o)=>t+(o.img||[]).reduce((u,x)=>u+x.length,0),0)/1e6).toFixed(1)} MB${idb?'（存在大容量區，不受 5 MB 限制）':'（⚠️ 此瀏覽器無法使用大容量區，照片仍受 5 MB 限制）'}<br><small>每位旅伴都要填相同的網址與通關碼。新增的項目沒出現在別人手機時，請兩邊都按下面的按鈕。</small><br><button onclick="fullSync()">🔄 重新完整同步</button>`)]];
+['👫 共編',()=>card('同步設定',`<input id="u" placeholder="Apps Script 網址" value="${esc(localStorage.api)}"><input id="k" placeholder="旅伴通關碼" value="${esc(localStorage.pass)}"><button onclick="localStorage.api=$('#u').value.trim();localStorage.pass=$('#k').value;sync()">儲存並同步</button>`)+card('同步狀態',`目前狀態：${$('#st').textContent||'—'}<br>本機資料 ${Object.values(items).filter(o=>o.ts).length} 筆，尚未上傳 ${pending()} 筆<br>文字資料約 ${(Object.keys(localStorage).reduce((t,k)=>t+k.length+String(localStorage[k]).length,0)/1e6).toFixed(2)} MB（上限約 5 MB）・照片 ${Object.values(items).reduce((t,o)=>t+(o.img||[]).length,0)} 張約 ${(Object.values(items).reduce((t,o)=>t+(o.img||[]).reduce((u,x)=>u+x.length,0),0)/1e6).toFixed(1)} MB${idb?'（存在大容量區，不受 5 MB 限制）':'（⚠️ 此瀏覽器無法使用大容量區，照片仍受 5 MB 限制）'}<br><small>每位旅伴都要填相同的網址與通關碼。新增的項目沒出現在別人手機時，請兩邊都按下面的按鈕。</small><br><button onclick="fullSync()">🔄 重新完整同步</button>`)+card('Google 地圖金鑰',`${gKey()?'✅ 已設定（所有旅伴共用，不用每人輸入）'+(gmBad?'<br>⚠️ 目前金鑰無法使用（'+(gmBad=='auth'?'驗證失敗':'載入失敗')+'）':''):'尚未設定，目前使用基本 Google 地圖。'}<input id="gk" placeholder="貼上 Google 地圖金鑰（AIza 開頭）" autocomplete="off"><button onclick="saveGKey()">儲存金鑰</button>${gKey()?' <button onclick="saveGKey(1)">移除</button>':''}<br><small>設定後，餐廳、店家、景點頁面會改用可標示圖釘的 Google 地圖，自動標出所有項目，旅伴看到的都一樣。儲存後頁面會重新載入。</small>`)]];
 // ===== 記帳（拆帳）=====
 const PPL=OPT.who,m=n=>'NT$ '+Math.round(n).toLocaleString();
 const sh5=a=>Object.fromEntries(a.map((v,i)=>[PPL[i],v]));
@@ -219,9 +219,42 @@ function weatherPage(){const w=WX[wloc],need=!w||(!w.err&&Date.now()-w.t>600000&
 
 function render(){map?.remove();map=null;$('nav').innerHTML=pages.map((p,i)=>`<button class="${i==tab?'on':''}" onclick="tab=${i};render();scrollTo(0,0)">${p[0]}</button>`).join('');
  $('main').innerHTML=pages[tab][1]()}
-function showOn(id){const o=items[id];if(!o)return;gq[o.t]=pq(o);const f=$('#gm');if(f)f.src=gsrc(gq[o.t]);scrollTo({top:0,behavior:'smooth'})}
+// ===== Google 地圖（金鑰模式）=====
+const gKey=()=>{const o=items['cfg-gkey'];return o&&!o.del&&/^AIza[\w-]{20,}$/.test(o.key||'')?o.key:''};
+let gmDiv=null,gmP=null,gmBad='',gmap=null,gmLib=null,gmMk={},gmSig='',gmMe=null,gmInfo=null,gmBusy=false,gmPlacesBad=false;
+const GCOL={food:['#e58f9b','🍜'],shop:['#6fa8dc','🛍️'],spot:['#6aa56d','⛩️']};
+function gmLoad(key){return gmP||(gmP=new Promise((res,rej)=>{window.__gmcb=res;window.gm_authFailure=()=>{gmBad='auth';render()};
+ const s=document.createElement('script');s.src='https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(key)+'&v=weekly&language=zh-TW&region=JP&loading=async&callback=__gmcb';s.async=true;s.onerror=()=>{gmBad='load';rej(new Error('load'));render()};document.head.appendChild(s)}))}
+async function gmAttach(){const slot=$('#gmslot'),key=gKey();if(!slot||!key||gmBad)return;
+ if(!gmDiv){gmDiv=document.createElement('div');gmDiv.style.cssText='height:300px;border-radius:22px;overflow:hidden;background:#eee;border:2px solid #d9a7ae';gmDiv.textContent='Google 地圖載入中…'}
+ slot.appendChild(gmDiv);
+ try{await gmLoad(key);if(!gmap){const M=await google.maps.importLibrary('maps');gmLib={M,Info:M.InfoWindow,Mk:M.Marker||google.maps.Marker};
+   if(!gmLib.Mk){const m2=await google.maps.importLibrary('marker');gmLib.Mk=m2.Marker||google.maps.Marker}
+   gmLib.Bounds=(await google.maps.importLibrary('core')).LatLngBounds||google.maps.LatLngBounds;
+   gmDiv.textContent='';gmap=new M.Map(gmDiv,{center:{lat:34.6668,lng:135.502},zoom:12,mapTypeControl:false,streetViewControl:false,fullscreenControl:true});gmInfo=new gmLib.Info()}
+  else if(google.maps.event)google.maps.event.trigger(gmap,'resize');
+  gmSync()}catch(e){if(!gmBad){gmBad='load';render()}}}
+const gmQuery=o=>o.addr?(/大阪|大坂/.test(o.addr)?o.addr:o.addr+' 大阪府'):pq(o);
+const gmLL=l=>l&&[typeof l.lat=='function'?l.lat():l.lat,typeof l.lng=='function'?l.lng():l.lng];
+async function gmFind(q,byAddr){try{if(!byAddr&&!gmPlacesBad){try{const{Place}=await google.maps.importLibrary('places');const r=await Place.searchByText({textQuery:q,fields:['location'],maxResultCount:1,language:'zh-TW',region:'jp',locationBias:{center:{lat:34.67,lng:135.5},radius:30000}});if(r.places&&r.places[0]&&r.places[0].location)return gmLL(r.places[0].location)}catch{gmPlacesBad=true}}
+ const{Geocoder}=await google.maps.importLibrary('geocoding');const r=await new Geocoder().geocode({address:q,region:'JP',language:'zh-TW'});return r.results&&r.results[0]?gmLL(r.results[0].geometry.location):null}catch{return null}}
+function gmPos(o){if(/^\s*-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?\s*$/.test(o.pos||''))return o.pos.split(',').map(Number);if(o.gpos&&o.gq==gmQuery(o))return o.gpos.split(',').map(Number);return null}
+async function gmSync(){if(!gmap||gmBusy)return;const all=['food','shop','spot'].flatMap(t=>list(t)),sig=JSON.stringify(all.map(o=>[o.id,o.t,o.name,o.pos,o.gpos,o.gq,o.addr,o.q]));if(sig==gmSig)return;gmSig=sig;gmBusy=true;
+ try{const ids=new Set(all.map(o=>o.id));for(const k in gmMk)if(!ids.has(k)){gmMk[k].setMap(null);delete gmMk[k]}
+  for(const o of all){let p=gmPos(o);if(!p){const q=gmQuery(o),ll=await gmFind(q,!!o.addr);if(!ll)continue;p=ll;const c={...(items[o.id]||o),gpos:ll[0]+','+ll[1],gq:q,ts:Date.now()};items[o.id]=c;keep();sync()}
+   const [col,em]=GCOL[o.t],pos={lat:p[0],lng:p[1]};let m=gmMk[o.id];
+   if(!m){m=gmMk[o.id]=new gmLib.Mk({map:gmap,position:pos,title:o.name,icon:{path:0,scale:13,fillColor:col,fillOpacity:1,strokeColor:'#fff',strokeWeight:2},label:{text:em,fontSize:'13px'}});m.addListener('click',()=>gmOpen(o.id))}else m.setPosition(pos);m._o=o.name}
+  const ks=Object.keys(gmMk);if(ks.length&&!gmFit){gmFit=1;const b=new gmLib.Bounds();ks.forEach(k=>b.extend(gmMk[k].getPosition()));ks.length==1?(gmap.setCenter(gmMk[ks[0]].getPosition()),gmap.setZoom(15)):gmap.fitBounds(b,40)}}
+ finally{gmBusy=false;const all2=['food','shop','spot'].flatMap(t=>list(t));if(JSON.stringify(all2.map(o=>[o.id,o.t,o.name,o.pos,o.gpos,o.gq,o.addr,o.q]))!=gmSig)gmSync()}}
+let gmFit=0;
+function gmOpen(id){const o=items[id],m=gmMk[id];if(!o||!m||!gmap)return false;gmInfo.setContent(`<div style="font-size:14px"><b>${esc(o.name)}</b>${o.addr?'<br>'+esc(o.addr):''}${o.hours?'<br>🕒 '+esc(o.hours):''}<br><a target="_blank" rel="noopener" href="${esc(o.url||gm(pq(o)))}">在 Google 地圖開啟</a></div>`);gmInfo.open({map:gmap,anchor:m});gmap.panTo(m.getPosition());if((gmap.getZoom()||0)<15)gmap.setZoom(15);return true}
+function saveGKey(rm){const v=($('#gk')||{}).value?.trim()||'';if(rm){put({id:'cfg-gkey',t:'cfg',key:'',del:1});setTimeout(()=>location.reload(),600);return}
+ if(!/^AIza[\w-]{20,}$/.test(v)){alert('金鑰格式不正確，應該是以 AIza 開頭的一長串文字');return}
+ put({id:'cfg-gkey',t:'cfg',key:v});setTimeout(()=>location.reload(),600)}
+
+function showOn(id){const o=items[id];if(!o)return;if(gmap&&$('#gmslot')){if(gmOpen(id)){scrollTo({top:0,behavior:'smooth'});return}alert('這個項目還沒找到位置，可編輯後在「座標」欄填入（緯度,經度）');return}gq[o.t]=pq(o);const f=$('#gm');if(f)f.src=gsrc(gq[o.t]);scrollTo({top:0,behavior:'smooth'})}
 function locate(){const t=pages[tab][2];if(!navigator.geolocation){alert('此裝置不支援定位');return}
- navigator.geolocation.getCurrentPosition(x=>{const q=x.coords.latitude+','+x.coords.longitude;gq[t]=q;const f=$('#gm');if(f)f.src=gsrc(q,16);scrollTo({top:0,behavior:'smooth'})},()=>alert('無法取得位置，請允許定位權限'),{enableHighAccuracy:true,timeout:15000})}
+ navigator.geolocation.getCurrentPosition(x=>{if(gmap&&$('#gmslot')){const c={lat:x.coords.latitude,lng:x.coords.longitude};gmMe?gmMe.setPosition(c):gmMe=new gmLib.Mk({map:gmap,position:c,title:'我的位置',icon:{path:0,scale:8,fillColor:'#2b6cb0',fillOpacity:1,strokeColor:'#fff',strokeWeight:3}});gmap.panTo(c);gmap.setZoom(16);scrollTo({top:0,behavior:'smooth'});return}const q=x.coords.latitude+','+x.coords.longitude;gq[t]=q;const f=$('#gm');if(f)f.src=gsrc(q,16);scrollTo({top:0,behavior:'smooth'})},()=>alert('無法取得位置，請允許定位權限'),{enableHighAccuracy:true,timeout:15000})}
 function showList(t){const a=list(t),d=$('dialog'),n=PL[t],route='https://www.google.com/maps/dir/'+a.filter(hasQ).slice(0,10).map(o=>encodeURIComponent(pq(o))).join('/');
  d.innerHTML=`<form method="dialog"><h3 style="margin:0 0 4px">📋 ${n}清單</h3><small>共 ${a.length} 筆，所有旅伴共用；新增或刪除項目後，這份清單會自動更新。</small><div style="max-height:42vh;overflow:auto;margin:8px 0">${a.map((o,i)=>`<div class="bar" style="border-top:1px dashed #ecd0d4;padding:6px 0"><span>${i+1}. ${esc(o.name)}${o.addr?`<br><small>${esc(o.addr)}</small>`:''}</span><span style="white-space:nowrap">${link(o.url||gm(pq(o)),'📍')}</span></div>`).join('')||'還沒有項目'}</div>${a.some(hasQ)?link(route,'🗺️ 在 Google 地圖看全部（最多 10 個）'):''}<button type="button" onclick="exportCsv('${t}')">⬇️ 匯出 CSV</button><p><small>點 📍 會開啟 Google 地圖，按「儲存」就能加進你自己的 Google 地圖清單。匯出的 CSV 可匯入 Google My Maps（mymaps.google.com → 建立新地圖 → 匯入），分享給旅伴就是一張共用地圖；之後新增的項目需要再匯出一次。Google 沒有開放程式自動寫入「已儲存清單」，所以這個步驟無法自動完成。</small></p><button>關閉</button></form>`;d.showModal()}
 function exportCsv(t){const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"',a=list(t),rows=[['名稱','地址','營業時間','備註','連結'],...a.map(o=>[o.name,o.addr||o.q||o.name,o.hours,o.note,o.url||gm(pq(o))])],
@@ -257,5 +290,5 @@ function fixPics(){document.querySelectorAll('main .pics').forEach(c=>{const im=
  const go=()=>{const cw=c.clientWidth;if(!cw)return;const d=im.map(i=>[i.naturalWidth||1,i.naturalHeight||1]);let H=Math.min(280,Math.max(...d.map(([w,h])=>cw*.31*h/w)));
   const rw=d.reduce((t,[w,h])=>t+w/h,0),avail=cw-gap*(im.length-1);if(H*rw>avail)H=avail/rw;im.forEach(i=>{i.style.height=H+'px';i.style.width='auto'})};
  Promise.all(im.map(i=>i.decode?i.decode().catch(()=>0):0)).then(go)})}
-{const r0=render;render=function(){r0();fixPics()}}
+{const r0=render;render=function(){r0();fixPics();gmAttach()}}
 addEventListener('resize',fixPics);fixPics();
